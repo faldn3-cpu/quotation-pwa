@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>智慧報價擬稿</title>
+  
+  <link rel="manifest" href="manifest.json?v=2">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="icon" type="image/png" href="favicon-v2.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
+  
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2.13">
+  <style>
+    .custom-delivery-box { display: flex !important; gap: 8px !important; align-items: center !important; }
+    .custom-delivery-box .search-input { flex: 1 !important; margin-bottom: 0 !important; }
+    .delivery-results { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; flex: 1 !important; min-height: 0 !important; display: flex !important; flex-direction: column !important; gap: 8px !important; touch-action: pan-y !important; }
+    .delivery-item { padding: 12px 14px !important; border: 1px solid var(--border-color, #e2e8f0) !important; border-radius: 8px !important; background: #ffffff !important; cursor: pointer !important; font-size: 0.95rem !important; user-select: none !important; -webkit-tap-highlight-color: transparent !important; flex-shrink: 0 !important; }
+    .delivery-item:active, .delivery-item.selected { background-color: #eff6ff !important; border-color: var(--primary-color, #2563eb) !important; }
+    .delivery-item.selected { color: var(--primary-color, #2563eb) !important; font-weight: 600 !important; }
+
+    /* 🚀 凍結表格第一欄 (客戶名稱) 固定不動 */
+    .monthly-report-table th.sticky-col-client,
+    .monthly-report-table td.sticky-col-client {
+      position: sticky !important;
+      left: 0 !important;
+      z-index: 5 !important;
+      background: #ffffff !important;
+      box-shadow: 2px 0 6px -2px rgba(0,0,0,0.18) !important;
+      border-right: 2px solid #cbd5e1 !important;
+      font-weight: 700 !important;
+      max-width: 140px !important;
+      min-width: 110px !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+    }
+    .monthly-report-table th.sticky-col-client {
+      background: #f1f5f9 !important;
+      z-index: 15 !important;
+    }
+    .monthly-report-table tr:hover td.sticky-col-client {
+      background-color: #f8fafc !important;
+    }
+    .monthly-report-table tr:nth-child(even) td.sticky-col-client {
+      background-color: #fbfcfe !important;
+    }
+    .monthly-report-table tr:nth-child(even):hover td.sticky-col-client {
+      background-color: #f1f5f9 !important;
+    }
+  </style>
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  
+  <header class="app-header">
+    <div class="header-content">
+      <div style="display:flex; align-items:center; gap:8px; position:relative;" id="appSwitcherTriggerWrap">
+        <div id="appSwitcherTrigger" style="display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; white-space:nowrap;">
+          <h1 id="appTitleText" style="margin:0; white-space:nowrap;">報價擬稿系統</h1>
+          <span id="appSwitcherArrow" style="font-size:0.75rem; color:#93c5fd; transition:transform 0.2s;">▼</span>
+        </div>
+
+        <!-- App Switcher 下拉選單 -->
+        <div id="appSwitcherDropdown" class="app-switcher-dropdown hidden">
+          <div class="switcher-item active" data-app="quote">
+            <span class="switcher-icon">📝</span>
+            <div class="switcher-text">
+              <div class="switcher-title">報價擬稿系統</div>
+              <div class="switcher-desc">查牌價、打草稿、同步至電腦</div>
+            </div>
+          </div>
+          <div class="switcher-item" data-app="ogsm">
+            <span class="switcher-icon">🎯</span>
+            <div class="switcher-text">
+              <div class="switcher-title">智能案件追蹤</div>
+              <div class="switcher-desc">行事曆拜訪日報、案件追蹤與商機</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span id="userInfoBadge" class="user-badge hidden" title="點擊可登出帳號" style="cursor:pointer;"></span>
+        <button id="btnSync" class="btn-icon hidden" aria-label="同步資料" title="重新同步資料">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21v-5h5"/></svg>
+        </button>
+        <button id="btnClearCache" class="btn-icon" aria-label="清除快取" title="強制清除快取並重新載入">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="offlineIndicator" class="offline-indicator hidden">
+      ⚠️ 離線模式：操作將於恢復連線後自動上傳
+    </div>
+  </header>
+  
+  <!-- 管理員身分模擬切換工具列 (由雲端白名單授權管理員帳號啟用) -->
+  <div id="adminImpersonateBar" class="admin-impersonate-bar hidden">
+    <div class="admin-impersonate-inner">
+      <span class="admin-crown-icon">👑</span>
+      <label for="adminImpersonateSelect" class="admin-impersonate-label">管理員身分模擬：</label>
+      <select id="adminImpersonateSelect" class="admin-impersonate-select">
+        <!-- 動態填入業務與主管名單 -->
+      </select>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button type="button" id="btnOpenPermModal" class="btn btn-sm hidden" style="font-size:0.78rem; font-weight:600; padding:4px 9px; background:#4f46e5; color:#ffffff; border:none; border-radius:4px; cursor:pointer;" title="設定人員檢視權限 (最高管理員專屬)">
+        👑 權限設定
+      </button>
+      <div class="admin-impersonate-tag">測試權限已啟用</div>
+    </div>
+  </div>
+
+  <main class="app-main">
+    
+    <!-- 全系統企業深色 Google 帳號登入畫面 -->
+    <section id="loginSection" class="login-overlay-section">
+      <div class="login-bg-ambient" aria-hidden="true">
+        <span class="login-orb login-orb-1"></span>
+        <span class="login-orb login-orb-2"></span>
+        <span class="login-grid-pattern"></span>
+      </div>
+
+      <div id="loginCard" class="login-card">
+        <div class="login-top-progress-bar" aria-hidden="true">
+          <div class="login-top-progress-fill"></div>
+        </div>
+
+        <div class="login-card-brand">
+          <div class="login-brand-icon-wrap">
+            <span class="login-brand-ring" aria-hidden="true"></span>
+            <svg style="width:28px; height:28px; color:#ffffff; fill:currentColor; position:relative; z-index:1;" viewBox="0 0 24 24">
+              <path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zm-9 9h7v7H4v-7zm9 0h7v7h-7v-7z" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="login-card-title">士林電機 FA 業務系統</h2>
+            <div class="login-card-subtitle">自動化業務戰情與報價平台</div>
+          </div>
+        </div>
+
+        <p class="login-card-desc">請使用公司授權的 Google 帳號登入系統</p>
+
+        <div id="loginProgressSteps" class="login-progress-steps hidden" aria-live="polite">
+          <div class="login-step-item" data-step="1">
+            <span class="login-step-dot">1</span>
+            <span class="login-step-label">驗證帳號</span>
+          </div>
+          <div class="login-step-line" data-step-line="1"></div>
+          <div class="login-step-item" data-step="2">
+            <span class="login-step-dot">2</span>
+            <span class="login-step-label">核對權限</span>
+          </div>
+          <div class="login-step-line" data-step-line="2"></div>
+          <div class="login-step-item" data-step="3">
+            <span class="login-step-dot">3</span>
+            <span class="login-step-label">同步資料</span>
+          </div>
+        </div>
+
+        <div id="loginStatusMessage" class="login-status-msg hidden" role="status" aria-live="polite">
+          <span id="loginStatusSpinner" class="login-spinner hidden" aria-hidden="true"></span>
+          <span id="loginStatusText" class="login-status-text"></span>
+        </div>
+
+        <div class="login-actions">
+          <button type="button" id="btnLogin" class="login-google-btn">
+            <svg class="login-google-icon" style="width:20px; height:20px; flex-shrink:0;" viewBox="0 0 24 24">
+              <path fill="#EA4335"
+                d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z" />
+              <path fill="#4285F4"
+                d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z" />
+              <path fill="#FBBC05"
+                d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z" />
+              <path fill="#34A853"
+                d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.9C3.5 20.4 7.4 23 12 23z" />
+            </svg>
+            <span id="loginBtnSpinner" class="login-spinner login-spinner-light hidden" aria-hidden="true"></span>
+            <span id="loginBtnText">使用 Google 帳號登入</span>
+          </button>
+        </div>
+
+        <div class="login-card-footer">
+          <span class="login-security-badge">企業授權存取保護</span>
+          <span id="loginVersionLabel">系統版本：v2.13</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 🔔 指派他人運作待聯繫橫幅提醒 -->
+    <div id="reassignedClientBanner" class="reassigned-banner hidden">
+      <div class="reassigned-banner-content">
+        <span class="reassigned-banner-icon">🔔</span>
+        <div class="reassigned-banner-text">
+          <span id="reassignedBannerTitle" class="reassigned-banner-title">指派他人運作待聯繫</span>
+          <span id="reassignedBannerSub" class="reassigned-banner-sub">請盡速安排首次拜訪或建檔。</span>
+        </div>
+      </div>
+      <div class="reassigned-banner-actions">
+        <button type="button" id="btnBannerViewFollowUp" class="btn-banner-action">📅 立即排訪</button>
+        <button type="button" id="btnDismissBanner" class="btn-banner-close" title="暫時隱藏">&times;</button>
+      </div>
+    </div>
+
+    <!-- 報價表單 -->
+    <section id="draftSection" class="card hidden fade-in">
+      <form id="draftForm">
+        
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label for="customerName" style="margin-bottom:0; font-weight:600;">客戶名稱</label>
+            <button type="button" id="btnLinkCrmCase" class="btn-text-action" style="font-size:0.82rem; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer; font-weight:600; padding:3px 8px;">
+              🔗 選擇 CRM 關聯案件
+            </button>
+          </div>
+          <input type="text" id="customerName" placeholder="點擊選擇客戶..." required readonly style="cursor:pointer; background:#ffffff;">
+          
+          <!-- 內部關聯 CRM 案件標籤容器（列印與對外輸出時自動 100% 絕對隱藏） -->
+          <div id="crmLinkedCasesWrap" class="crm-linked-cases-wrap hidden">
+            <div class="crm-linked-header">
+              <span class="crm-linked-title">🔗 內部關聯 CRM 案件 (對外列印完全隱藏)：</span>
+              <button type="button" id="btnClearCrmLinks" class="btn-clear-crm-links" title="清除所有關聯">&times;</button>
+            </div>
+            <div id="crmLinkedCasesList" class="crm-linked-cases-list"></div>
+          </div>
+          
+          <div id="customerDetailCard" class="customer-detail-card hidden">
+            <div class="customer-detail-header">
+              <span id="customerDetailSummary">客戶詳細資料</span>
+              <button type="button" id="btnToggleCustomerDetail" class="btn-toggle-detail" title="展開/收合明細">▼</button>
+            </div>
+            <div id="customerDetailBody" class="customer-detail-body hidden">
+              <div class="detail-row">
+                <span class="detail-label">公司名稱</span>
+                <span class="detail-val" id="cdCompany">-</span>
+              </div>
+              <div class="detail-row">
+                <span class="detail-label">統一編號</span>
+                <span class="detail-val" id="cdTaxId">-</span>
+              </div>
+              <div class="detail-row">
+                <span class="detail-label">聯絡人</span>
+                <span class="detail-val" id="cdContact">-</span>
+              </div>
+              <div class="detail-row">
+                <span class="detail-label">電話</span>
+                <span class="detail-val" id="cdPhone">-</span>
+              </div>
+              <div class="detail-row">
+                <span class="detail-label">地址</span>
+                <span class="detail-val" id="cdAddress">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>報價品項</label>
+          <div id="itemsContainer" class="items-list">
+            <!-- 動態加入品項 -->
+          </div>
+          <button type="button" id="btnAddItem" class="btn btn-secondary btn-block mt-3">
+            + 新增品項
+          </button>
+        </div>
+
+        <div class="total-summary-card mt-3">
+          <div class="total-summary-top">
+            <div class="total-summary-label-group">
+              <span class="total-summary-title">小計金額 (未稅)</span>
+              <span id="draftItemBadge" class="draft-item-badge">共 1 項</span>
+            </div>
+          </div>
+          <div class="total-summary-bottom">
+            <span class="total-summary-amount"><span class="currency-symbol">$</span><span id="totalAmount">0</span></span>
+          </div>
+        </div>
+
+        <div class="form-actions mt-4">
+          <button type="button" id="btnLineQuote" class="btn btn-line btn-block mb-3">
+            📱 複製 LINE 報價
+          </button>
+          <button type="submit" id="btnSubmitDraft" class="btn btn-primary btn-block">
+            送出草稿
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 成功畫面 -->
+    <section id="successSection" class="card hidden text-center fade-in">
+      <div class="success-icon mb-3">✅</div>
+      <h2>草稿已送出！</h2>
+      <p>您的報價草稿已成功傳送，請稍後至電腦端覆核。</p>
+      <button id="btnNewDraft" class="btn btn-primary btn-block mt-4">建立新草稿</button>
+    </section>
+
+    <!-- OGSM 業務日報主區塊 -->
+    <section id="ogsmSection" class="card hidden fade-in" style="padding:1.25rem;">
+      <!-- 測試環境提示條 -->
+      <div id="ogsmTestBadge" class="ogsm-test-badge hidden">
+        <b>測試隔離模式</b>：目前日報將寫入個人測試分頁，不影響正式營運
+      </div>
+
+      <!-- 全域關鍵字即時搜尋列 (置頂固定，不推擠月曆) -->
+      <div class="ogsm-search-bar-wrap">
+        <div class="ogsm-search-input-box">
+          <svg class="ogsm-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="ogsmSearchInput" class="ogsm-search-input" placeholder="搜尋客戶、工作內容或拜訪行程關鍵字...">
+          <button type="button" id="btnOgsmSearchClear" class="ogsm-search-clear hidden" title="清除搜尋">&times;</button>
+        </div>
+      </div>
+
+      <!-- 行事曆標頭與月份切換 -->
+      <div class="calendar-header">
+        <button type="button" id="btnPrevMonth" class="btn-cal-nav" title="上個月">◀</button>
+        <div class="calendar-title-wrap">
+          <h2 id="currentMonthLabel" class="calendar-month-label">2026 年 9 月</h2>
+          <button type="button" id="btnToday" class="btn-today">今天</button>
+          <button type="button" id="btnSyncAllHistory" class="btn-today" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:0.75rem; margin-left:4px;" title="下載歷史季度離線包">🔄 完整離線</button>
+        </div>
+        <button type="button" id="btnNextMonth" class="btn-cal-nav" title="下個月">▶</button>
+      </div>
+
+      <!-- 日報與商機跟催工具列 (依指示排列為 2 列 × 3 鍵，無圖示精簡排版) -->
+      <div class="ogsm-tools-bar" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:10px;">
+        <!-- 第 1 列 -->
+        <button type="button" id="btnOpenProjectTrackingModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:6px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa;" title="重點專案進度追蹤看板">
+          <span class="btn-main-label">重點專案</span>
+        </button>
+        <button type="button" id="btnOpenCaseTrackingModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:6px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#faf5ff; color:#7c3aed; border:1px solid #e9d5ff;" title="案件追蹤 (KPI) 管理看板">
+          <span class="btn-main-label">案件追蹤</span>
+        </button>
+        <button type="button" id="btnOpenOgsmMonthlyReportModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:6px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;" title="OGSM 日報總覽與匯出">
+          <span class="btn-main-label">OGSM 日報</span>
+        </button>
+        <!-- 第 2 列 -->
+        <button type="button" id="btnOpenFollowUpModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:4px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#fff1f2; color:#be123c; border:1px solid #fecdd3;" title="久未聯繫客戶清單">
+          <span class="btn-main-label">久未聯繫</span>
+          <span id="followUpBadge" class="btn-sub-badge hidden">0</span>
+        </button>
+        <button type="button" id="btnOpenReviewModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:4px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;" title="不運作審查專區">
+          <span class="btn-main-label">不運作審查</span>
+          <span id="reviewBadge" class="btn-sub-badge hidden">0</span>
+        </button>
+        <button type="button" id="btnOpenMonthlyReportModal" class="btn btn-secondary btn-sm ogsm-tool-btn" style="font-size:0.82rem; font-weight:600; padding:6px 2px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;" title="CRM 商機訊息與月報">
+          <span class="btn-main-label">CRM 商機</span>
+        </button>
+      </div>
+
+      <!-- 星期欄標頭 (日 ~ 六) -->
+      <div class="calendar-weekdays">
+        <span class="sun">日</span>
+        <span>一</span>
+        <span>二</span>
+        <span>三</span>
+        <span>四</span>
+        <span>五</span>
+        <span class="sat">六</span>
+      </div>
+
+      <!-- 月曆網格 (7 欄動態格子) -->
+      <div id="ogsmCalendarGrid" class="calendar-grid">
+        <!-- 由 JS 動態生成日期格子與圓點 -->
+      </div>
+
+      <!-- 當日業務日報案件清單面板 (選項 B：常駐於月曆下方，與月曆上下連動) -->
+      <div id="ogsmDayPanel" class="ogsm-day-panel">
+        <div class="ogsm-day-panel-header">
+          <h3 id="ogsmDayViewTitle" class="ogsm-day-panel-title">📅 業務日報清單</h3>
+          <button type="button" id="btnAddDayReport" class="btn btn-primary btn-sm-add">
+            ➕ 新增日報
+          </button>
+        </div>
+
+        <div id="ogsmDayReportList" class="ogsm-day-report-list">
+          <!-- 由 JS 動態繪製當日日報卡片清單 (個人日報) -->
+        </div>
+
+        <div class="ogsm-day-panel-footer" style="margin: 10px 0;">
+          <button type="button" id="btnCopyLineReport" class="btn btn-line-report btn-block">
+            📲 複製 LINE 業務匯報 (今日實際 + 明日預計)
+          </button>
+        </div>
+
+        <!-- 👥 全團隊今日拜訪動態總覽 (位於 LINE 複製按鈕下方) -->
+        <div id="ogsmTeamReportList" class="ogsm-team-report-list">
+          <!-- 由 JS 動態繪製可管轄成員之團隊日報 -->
+        </div>
+      </div>
+
+      <!-- 全域搜尋結果清單 (有搜尋時顯示) -->
+      <div id="ogsmSearchResultsPanel" class="ogsm-search-results-panel hidden"></div>
+    </section>
+    
+  </main>
+
+  <!-- 客戶搜尋對話框 (Modal) -->
+  <div id="customerModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>選擇客戶 (<span id="customerModalCount">0</span>)</h3>
+        <button id="btnCloseCustomerModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="customerModalSearch" class="search-input" placeholder="搜尋客戶名稱、統編、電話...">
+        <div id="customerModalResults" class="customer-results mt-3">
+          <!-- 搜尋結果 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE 報價預覽對話框 -->
+  <div id="lineModal" class="modal hidden">
+    <div class="modal-content line-modal-content">
+      <div class="modal-header">
+        <h3>📱 預覽 LINE 報價訊息</h3>
+        <button id="btnCloseLineModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow:visible;">
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.5rem; flex-shrink:0;">
+          您可以在此修改文字，確認後點擊「一鍵複製」。
+        </p>
+        <textarea id="lineQuoteText" class="line-quote-textarea"></textarea>
+        <div style="display:flex; gap:0.75rem; margin-top:0.75rem; flex-shrink:0;">
+          <button type="button" id="btnCancelLineQuote" class="btn btn-secondary" style="flex:1;">取消</button>
+          <button type="button" id="btnCopyLineQuote" class="btn btn-line" style="flex:2;">📋 一鍵複製並關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 品項搜尋對話框 (Modal) -->
+  <div id="productModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>選擇產品</h3>
+        <button id="btnCloseModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="productSearch" class="search-input" placeholder="搜尋型號或品名...">
+        <div id="productResults" class="product-results mt-3">
+          <!-- 搜尋結果 -->
+        </div>
+        <button id="btnConfirmProduct" class="btn btn-primary btn-block mt-3 hidden">確認選擇</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交期 / 備註選擇對話框 (Modal) -->
+  <div id="deliveryModal" class="modal hidden">
+    <div class="modal-content" style="height:85vh; height:85dvh; max-height:90vh; display:flex; flex-direction:column; padding:1.25rem 1.25rem 1rem 1.25rem;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3>選擇交期 / 備註</h3>
+        <button id="btnCloseDeliveryModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
+        <!-- 自行手動輸入區 (置頂固定) -->
+        <label style="font-size:0.85rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:6px; flex-shrink:0;">✍️ 自行手動輸入：</label>
+        <div class="custom-delivery-box" style="display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-shrink:0;">
+          <input type="text" id="customDeliveryInput" class="search-input" placeholder="輸入自訂交期或特殊備註..." style="flex:1; margin-bottom:0; min-height:42px;">
+          <button type="button" id="btnConfirmCustomDelivery" class="btn btn-primary" style="white-space:nowrap; padding:0.65rem 1.2rem; min-height:42px; flex-shrink:0;">確認</button>
+        </div>
+        
+        <div class="delivery-list-header" style="flex-shrink:0; margin-bottom:8px;">
+          <span style="font-size:0.85rem; font-weight:600; color:var(--text-muted);">📋 常用預設選項 (點擊直接帶入)：</span>
+        </div>
+        
+        <!-- 預設選項滾動區域 -->
+        <div id="deliveryModalResults" class="delivery-results" style="overflow-y:auto !important; -webkit-overflow-scrolling:touch !important; flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; padding-bottom:24px; touch-action:pan-y;">
+          <!-- 預設選項由 JS 動態產生 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- OGSM 填寫/編輯日報對話框 (Modal) -->
+  <div id="ogsmEditModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 id="ogsmEditModalTitle" style="margin:0; font-size:1.15rem;">✍️ 填寫業務日報</h3>
+        <button type="button" id="btnCloseOgsmEditModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <form id="ogsmEditForm" onsubmit="return false;">
+          <input type="hidden" id="ogsmEditRowIndex" value="">
+          <input type="hidden" id="ogsmEditOfflineId" value="">
+
+          <div style="display:flex; gap:8px; margin-bottom:0.85rem;">
+            <div class="form-group" style="flex:1;">
+              <label for="ogsmInputUser" style="font-weight:600; font-size:0.88rem; margin-bottom:4px; display:block;">填寫人</label>
+              <input type="text" id="ogsmInputUser" class="search-input" readonly style="background:#f1f5f9; font-weight:600; color:#334155; cursor:not-allowed; margin-bottom:0;">
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label for="ogsmInputDate" style="font-weight:600; font-size:0.88rem; margin-bottom:4px; display:block;">拜訪日期 <span style="color:#ef4444;">*</span></label>
+              <input type="date" id="ogsmInputDate" class="search-input" required style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem; position:relative;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <label for="ogsmInputClient" style="font-weight:600; font-size:0.9rem; margin-bottom:0;">
+                客戶名稱 <span style="color:#ef4444;">*</span>
+              </label>
+              <span id="ogsmClientLengthTip" style="font-size:0.75rem; color:#64748b; font-weight:600;">(嚴格需填四個字)</span>
+            </div>
+            <input type="text" id="ogsmInputClient" class="search-input" placeholder="請填寫四個字（例如：東佑達自、漢民科技）..." required autocomplete="off" maxlength="4" style="margin-bottom:0; font-weight:600;">
+            <!-- 自動完成下拉清單 -->
+            <div id="ogsmClientAutocomplete" class="autocomplete-dropdown hidden"></div>
+          </div>
+
+          <!-- 🌟 新客戶開發即時判別開關 -->
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:0; font-weight:600; font-size:0.85rem; color:#1e40af;">
+              <input type="checkbox" id="ogsmCheckboxNewClient" style="width:17px; height:17px; accent-color:#2563eb; cursor:pointer;">
+              <span>🌟 新客戶開發（圖一藍底標記『新』）</span>
+            </label>
+            <span id="ogsmNewClientBadge" style="font-size:0.72rem; padding:2px 6px; border-radius:4px; background:#dbeafe; color:#1d4ed8; font-weight:600;">歷史自動比對</span>
+          </div>
+
+          <!-- 🎯 提報至案件追蹤 (KPI) 快速選填區 -->
+          <div style="margin-bottom:0.85rem; background:#faf5ff; border:1px solid #e9d5ff; padding:10px 12px; border-radius:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:0; font-weight:600; font-size:0.88rem; color:#6b21a8;">
+                <input type="checkbox" id="ogsmCheckboxKpiCase" style="width:17px; height:17px; accent-color:#9333ea; cursor:pointer;">
+                <span>🎯 同步提報至案件追蹤 (KPI)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:5px; cursor:pointer; margin-bottom:0; font-size:0.82rem; font-weight:600; color:#15803d;">
+                <input type="checkbox" id="ogsmCheckboxClosedOrder" style="width:16px; height:16px; accent-color:#16a34a; cursor:pointer;">
+                <span>✅ 取單否 (打 V)</span>
+              </label>
+            </div>
+            <div id="ogsmKpiFieldsWrap" class="hidden" style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              <div>
+                <label style="font-weight:600; font-size:0.82rem; color:#581c87; display:block; margin-bottom:4px;">
+                  產品類別 (中分類規格，點擊可複選) <span style="color:#ef4444;">*</span>
+                </label>
+                <input type="hidden" id="ogsmSelectSubcategory" value="">
+                <div id="ogsmSubcategoryMatrix" class="subcat-matrix-container"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label for="ogsmSelectType" style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">
+              客戶性質（分類） <span style="color:#ef4444;">*</span>
+            </label>
+            <select id="ogsmSelectType" class="search-input" required style="cursor:pointer; background:#ffffff;">
+              <option value="">-- 請選擇客戶性質 --</option>
+              <option value="(A) 直賣A級">(A) 直賣A級（大手客戶 &amp; 既有客戶）</option>
+              <option value="(B) 直賣B級">(B) 直賣B級（前一年新成交）</option>
+              <option value="(C) 直賣C級">(C) 直賣C級（預計開發及今年新成交）</option>
+              <option value="(D-A) 經銷A級">(D-A) 經銷A級（經銷商大手客戶 &amp; 既有客戶）</option>
+              <option value="(D-B) 經銷B級">(D-B) 經銷B級（經銷商前一年新成交）</option>
+              <option value="(D-C) 經銷C級">(D-C) 經銷C級（經銷商預計開發及今年新成交）</option>
+              <option value="(O) 其它">(O) 其它</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label for="ogsmInputContent" style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">拜訪目的 / 案件 / 設備 <span style="color:#ef4444;">*</span></label>
+            <textarea id="ogsmInputContent" class="search-input" rows="3" placeholder="請輸入拜訪目的、洽談案件或設備說明..." style="resize:vertical;"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label for="ogsmInputResult" style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">案件狀況說明 / 實際行程</label>
+            <textarea id="ogsmInputResult" class="search-input" rows="3" placeholder="請輸入案件當前進度、客戶反饋與後續行動..." style="resize:vertical;"></textarea>
+          </div>
+
+          <!-- 👑 建議行動方案與交辦事項區塊 -->
+          <div id="ogsmSupervisorSection" class="hidden" style="margin-bottom:0.85rem; border:1px solid #ddd6fe; border-radius:8px; background:#fbfbfe; padding:10px 12px;">
+            <div style="font-size:0.88rem; font-weight:bold; color:#5b21b6; display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+              👑 建議行動方案與交辦事項
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <div class="form-group" style="flex:1; margin-bottom:0;">
+                <label for="ogsmSupervisorAssignee" style="font-size:0.8rem; font-weight:600; color:#4c1d95; display:block; margin-bottom:3px;">交辦 / 協同業務</label>
+                <select id="ogsmSupervisorAssignee" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; background:#ffffff;">
+                  <!-- 動態載入組員名單 -->
+                </select>
+              </div>
+              <div class="form-group" style="flex:1; margin-bottom:0;">
+                <label for="ogsmSupervisorDeadline" style="font-size:0.8rem; font-weight:600; color:#4c1d95; display:block; margin-bottom:3px;">指定完成期限</label>
+                <input type="date" id="ogsmSupervisorDeadline" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; background:#ffffff;">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ogsmSupervisorDirective" style="font-size:0.8rem; font-weight:600; color:#4c1d95; display:block; margin-bottom:3px;">建議行動方案或運作方向</label>
+              <textarea id="ogsmSupervisorDirective" class="search-input" rows="2" placeholder="輸入建議行動方案與具體運作策略（例如：協同高層餐敘、主推指定品項...）" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; resize:vertical;"></textarea>
+            </div>
+          </div>
+
+          <!-- 📍 請補填以下資訊（折疊手風琴區塊） -->
+          <div class="ogsm-detail-accordion" style="margin-bottom:0.85rem; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden;">
+            <div id="btnToggleOgsmExtraFields" style="background:#f1f5f9; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none; font-weight:600; font-size:0.9rem; color:#1e293b;">
+              <span>📍 請補填以下資訊（商機詳細規格）</span>
+              <span id="ogsmExtraArrow" style="transition:transform 0.2s ease; font-size:0.8rem; color:#2563eb; font-weight:700;">▼ 展開</span>
+            </div>
+            <div id="ogsmExtraFieldsBody" class="hidden" style="padding:12px; background:#ffffff; border-top:1px solid #e2e8f0;">
+              <!-- 1. 客戶所屬 (偕同拜訪/擔當) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputClientOwner" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">客戶所屬（偕同拜訪 / 擔當）</label>
+                <select id="ogsmInputClientOwner" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="">-- 請選擇人員（選填） --</option>
+                </select>
+              </div>
+
+              <!-- 2. 產業別 -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputIndustry" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">產業別</label>
+                <select id="ogsmInputIndustry" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="">-- 請選擇產業別 --</option>
+                  <option value="電子產業 (半導體產業 & PCB產業 & AI產業...)">電子產業 (半導體產業 &amp; PCB產業 &amp; AI產業...)</option>
+                  <option value="自動化設備產業(工具機 & 輸送設備 & 廠房設備...)">自動化設備產業(工具機 &amp; 輸送設備 &amp; 廠房設備...)</option>
+                  <option value="節能產業(風車 & 水泵 & 空調 & 工程案...)">節能產業(風車 &amp; 水泵 &amp; 空調 &amp; 工程案...)</option>
+                  <option value="通路商 (經銷商 & 二次店 & 上控...)">通路商 (經銷商 &amp; 二次店 &amp; 上控...)</option>
+                  <option value="盤廠 & 機械廠">盤廠 &amp; 機械廠</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
+
+              <!-- 3. 通路商 -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputChannel" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">通路商</label>
+                <select id="ogsmInputChannel" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="">-- 請選擇通路商 --</option>
+                  <option value="直販">直販</option>
+                  <option value="二次店">二次店</option>
+                  <option value="上控廠商">上控廠商</option>
+                  <option value="經銷商">經銷商</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
+
+              <!-- 4. 競爭通路 (選填) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputCompChannel" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">競爭通路（選填）</label>
+                <select id="ogsmInputCompChannel" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="無">無</option>
+                  <option value="經銷商">經銷商</option>
+                  <option value="代理商">代理商</option>
+                  <option value="直販">直販</option>
+                  <option value="二次店">二次店</option>
+                  <option value="水貨商">水貨商</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
+
+              <!-- 5. 行動方案 -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputActionPlan" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">行動方案</label>
+                <select id="ogsmInputActionPlan" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="出差到客戶端拜訪">出差到客戶端拜訪</option>
+                  <option value="電話聯繫 & 報價事宜 & 其他">電話聯繫 &amp; 報價事宜 &amp; 其他</option>
+                </select>
+              </div>
+
+              <!-- 6. 是否為流失客戶取回 (選填) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputLostRetrieved" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">是否為流失客戶取回（選填）</label>
+                <select id="ogsmInputLostRetrieved" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="無">無</option>
+                  <option value="是 - 成功取回">是 - 成功取回</option>
+                  <option value="爭取中 / 評估中">爭取中 / 評估中</option>
+                </select>
+              </div>
+
+              <!-- 7. 推廣產品 (可複選) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
+                  <span>推廣產品（可複選）</span>
+                  <button type="button" id="btnToggleAllOgsmProducts" style="background:none; border:none; color:#2563eb; font-size:0.8rem; cursor:pointer; padding:0; font-weight:600;">全選 / 全消</button>
+                </label>
+                <div id="ogsmProductsContainer" style="display:flex; flex-direction:column; gap:6px; background:#f8fafc; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0; font-size:0.83rem;">
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="士林品(變頻器、伺服、小型PLC、人機介面、溫控器、SD-INV)" style="margin-top:2px;">
+                    <span>士林品 (變頻器、伺服、小型PLC、人機介面、溫控器、SD-INV)</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="三菱品(變頻器、伺服、小型PLC、大型PLC、人機介面、運動控制器、機械手臂)" style="margin-top:2px;">
+                    <span>三菱品 (變頻器、伺服、小型PLC、大型PLC、人機介面、運動控制器、機械手臂)</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="松下品(感測器、雷射雕刻機)、IDEC、台灣氣立CHELIC" style="margin-top:2px;">
+                    <span>松下品 (感測器、雷射雕刻機)、IDEC、台灣氣立 CHELIC</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="減速機(主推Nidec、利茗、松品)" style="margin-top:2px;">
+                    <span>減速機 (主推 Nidec、利茗、松品)</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="開關類(士林品牌)" style="margin-top:2px;">
+                    <span>開關類 (士林品牌)</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="太陽能" style="margin-top:2px;">
+                    <span>太陽能</span>
+                  </label>
+                  <label style="display:flex; align-items:flex-start; gap:6px; cursor:pointer; line-height:1.3;">
+                    <input type="checkbox" name="ogsm_product" value="其他(溫控器、警示燈)" style="margin-top:2px;">
+                    <span>其他(溫控器、警示燈)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 8. 案件預計產出日期 -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputExpectedMonth" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">案件預計產出日期</label>
+                <select id="ogsmInputExpectedMonth" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="">-- 請選擇月份或季度 --</option>
+                  <option value="1月">1月</option>
+                  <option value="2月">2月</option>
+                  <option value="3月">3月</option>
+                  <option value="4月">4月</option>
+                  <option value="5月">5月</option>
+                  <option value="6月">6月</option>
+                  <option value="7月">7月</option>
+                  <option value="8月">8月</option>
+                  <option value="9月">9月</option>
+                  <option value="10月">10月</option>
+                  <option value="11月">11月</option>
+                  <option value="12月">12月</option>
+                  <option value="Q1(第一季)">Q1 (第一季)</option>
+                  <option value="Q2(第二季)">Q2 (第二季)</option>
+                  <option value="Q3(第三季)">Q3 (第三季)</option>
+                  <option value="Q4(第四季)">Q4 (第四季)</option>
+                </select>
+              </div>
+
+              <!-- 9. 競爭品牌 -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputCompetingBrand" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">競爭品牌</label>
+                <select id="ogsmInputCompetingBrand" class="search-input" style="cursor:pointer; background:#ffffff; margin-bottom:0;">
+                  <option value="台灣品牌">台灣品牌</option>
+                  <option value="日系品牌">日系品牌</option>
+                  <option value="歐美品牌">歐美品牌</option>
+                  <option value="大陸品牌">大陸品牌</option>
+                  <option value="無">無</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
+
+              <!-- 10. 案件總金額 (單位: 萬) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputEstimatedAmount" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">案件總金額（單位：萬）</label>
+                <input type="number" id="ogsmInputEstimatedAmount" class="search-input" placeholder="0.0" step="0.1" min="0" value="0.0" style="margin-bottom:0;">
+              </div>
+
+              <!-- 11. 依賴事項 (選填) -->
+              <div class="form-group" style="margin-bottom:0.85rem;">
+                <label for="ogsmInputDependencies" style="font-weight:600; font-size:0.85rem; margin-bottom:4px; display:block;">依賴事項（選填）</label>
+                <input type="text" id="ogsmInputDependencies" class="search-input" placeholder="例如：需總公司 PM 支援樣機或專案價格核可..." style="margin-bottom:0;">
+              </div>
+            </div>
+          </div>
+
+          <!-- 歷史變更履歷顯示區 (僅在編輯且有紀錄時顯示) -->
+          <div id="ogsmHistorySection" class="form-group hidden" style="margin-bottom:0.85rem; padding:8px 10px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+            <label style="font-weight:600; font-size:0.82rem; color:#64748b; margin-bottom:4px; display:block;">📜 變更履歷紀錄</label>
+            <div id="ogsmHistoryText" style="font-size:0.8rem; color:#475569; white-space:pre-wrap; line-height:1.4; max-height:90px; overflow-y:auto;"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; flex-shrink:0; margin-top:0.5rem; flex-wrap:wrap;">
+        <button type="button" id="btnDeleteOgsmFromModal" class="btn hidden" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-weight:600; padding:6px 14px; min-width:70px;">🗑️ 刪除</button>
+        <button type="button" id="btnCancelOgsmEdit" class="btn btn-secondary" style="flex:1; min-width:70px;">取消</button>
+        <button type="button" id="btnSaveOgsmEdit" class="btn btn-primary" style="flex:2; font-weight:600;">💾 儲存日報</button>
+        <button type="button" id="btnSaveOgsmAndCrm" class="btn" style="flex:2; font-weight:600; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; min-width:140px;">💾 儲存並轉入 CRM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刪除確認專用對話框 (防止瀏覽器阻擋原生 confirm) -->
+  <div id="ogsmConfirmModal" class="modal hidden">
+    <div class="modal-content" style="max-width:340px; padding:1.25rem; text-align:center;">
+      <div style="font-size:2rem; margin-bottom:0.5rem;">⚠️</div>
+      <h3 id="ogsmConfirmTitle" style="margin:0 0 0.5rem 0; font-size:1.1rem; color:#0f172a;">確認刪除日報？</h3>
+      <p id="ogsmConfirmMsg" style="font-size:0.88rem; color:#64748b; margin-bottom:1.25rem; line-height:1.4;">此動作將同步從 Google 試算表移除該筆日報，無法復原。</p>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" id="btnCancelConfirm" class="btn btn-secondary" style="flex:1;">取消</button>
+        <button type="button" id="btnExecuteConfirm" class="btn" style="flex:1; background:#ef4444; color:#ffffff; font-weight:600;">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 歷史履歷檢視專用對話框 -->
+  <div id="ogsmHistoryModal" class="modal hidden">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:520px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 id="ogsmHistoryModalTitle" style="margin:0; font-size:1.1rem;">📜 案件修改歷史紀錄</h3>
+        <button type="button" id="btnCloseHistoryModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <div id="ogsmHistoryModalList"></div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); text-align:right; margin-top:0.5rem;">
+        <button type="button" id="btnOkHistoryModal" class="btn btn-secondary btn-block">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 [新增 1] 同步至客戶關係表單對話框 (還原圖一所有欄位，維持 PWA 現代藍白風格) -->
+  <div id="ogsmCrmModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:620px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; border-bottom:1px solid var(--border-color); padding-bottom:0.6rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:6px;">
+            🔗 同步至客戶關係表單
+          </h3>
+          <p id="crmModalSubTitle" style="margin:2px 0 0 0; font-size:0.8rem; color:#64748b;">正在同步：2026-09-23 客戶名稱</p>
+        </div>
+        <button type="button" id="btnCloseCrmModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <form id="crmSyncForm" onsubmit="return false;">
+          <!-- 自動帶入區 (唯讀或灰色標示) -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:8px;">
+              <div>
+                <label style="font-size:0.75rem; color:#64748b; font-weight:600; display:block;">填寫人 (拜訪者)</label>
+                <input type="text" id="crmInputUserName" class="search-input" readonly style="background:#ffffff; font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+              </div>
+              <div>
+                <label style="font-size:0.75rem; color:#64748b; font-weight:600; display:block;">拜訪日期</label>
+                <input type="text" id="crmInputVisitDate" class="search-input" readonly style="background:#ffffff; font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+              </div>
+              <div>
+                <label style="font-size:0.75rem; color:#64748b; font-weight:600; display:block;">客戶名稱</label>
+                <input type="text" id="crmInputClientName" class="search-input" readonly style="background:#ffffff; font-size:0.85rem; padding:6px 8px; margin-bottom:0; font-weight:600;">
+              </div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:0.75rem; color:#64748b; font-weight:600; display:block;">拜訪目的 & 案件名稱 (自動帶入工作內容)</label>
+              <textarea id="crmInputPurpose" class="search-input" rows="2" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;"></textarea>
+            </div>
+            <div>
+              <label style="font-size:0.75rem; color:#64748b; font-weight:600; display:block;">案件狀況說明 (自動帶入實際行程)</label>
+              <textarea id="crmInputStatusDesc" class="search-input" rows="2" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;"></textarea>
+            </div>
+          </div>
+
+          <!-- 📌 請補填以下商機資訊 -->
+          <div style="margin-bottom:8px;">
+            <span style="font-size:0.88rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:4px;">
+              📌 請補填以下商機資訊
+            </span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="crmSelectClientOwner" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                客戶所屬 (偕同拜訪/檔案) <span style="color:#ef4444;">*</span>
+              </label>
+              <select id="crmSelectClientOwner" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+                <!-- 由 JS 動態載入業務人員名單 -->
+              </select>
+            </div>
+            <div>
+              <label for="crmSelectIndustry" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                產業別
+              </label>
+              <select id="crmSelectIndustry" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+                <option value="電子產業 (半導體產業 & PCB產業 & AI產業...)">電子產業 (半導體產業 &amp; PCB產業 &amp; AI產業...)</option>
+                <option value="自動化設備產業(工具機 & 輸送設備 & 廠房設備...)">自動化設備產業(工具機 &amp; 輸送設備 &amp; 廠房設備...)</option>
+                <option value="節能產業(風車 & 水泵 & 空調 & 工程案...)">節能產業(風車 &amp; 水泵 &amp; 空調 &amp; 工程案...)</option>
+                <option value="通路商 (經銷商 & 二次店 & 上控...)">通路商 (經銷商 &amp; 二次店 &amp; 上控...)</option>
+                <option value="盤廠 & 機械廠">盤廠 &amp; 機械廠</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="crmSelectChannel" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                通路商
+              </label>
+              <select id="crmSelectChannel" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+                <option value="直販">直販</option>
+                <option value="經銷商">經銷商</option>
+                <option value="代理商">代理商</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+            <div>
+              <label for="crmInputCompChannel" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                競爭通路 (選填)
+              </label>
+              <input type="text" id="crmInputCompChannel" class="search-input" placeholder="競爭通路名稱" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="crmSelectClientNature" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                客戶分級 (性質)
+              </label>
+              <select id="crmSelectClientNature" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; font-weight:600;">
+                <option value="A客戶 - 大手客戶 & 既有客戶">A客戶 - 大手客戶 &amp; 既有客戶</option>
+                <option value="B客戶 - 前一年新成交">B客戶 - 前一年新成交</option>
+                <option value="C客戶 - 預計開發及今年新成交">C客戶 - 預計開發及今年新成交</option>
+                <option value="D-A客戶 - 經銷商 大手客戶 & 既有客戶">D-A客戶 - 經銷商 大手客戶 &amp; 既有客戶</option>
+                <option value="D-B客戶 - 經銷商 前一年新成交">D-B客戶 - 經銷商 前一年新成交</option>
+                <option value="D-C客戶 - 經銷商 預計開發及今年新成交">D-C客戶 - 經銷商 預計開發及今年新成交</option>
+              </select>
+            </div>
+            <div>
+              <label for="crmSelectLostRetrieved" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                是否為流失客戶取回 (選填)
+              </label>
+              <select id="crmSelectLostRetrieved" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+                <option value="">-- 無 / 否 --</option>
+                <option value="是">是</option>
+                <option value="評估中">評估中</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label for="crmInputActionPlan" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+              行動方案
+            </label>
+            <select id="crmInputActionPlan" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+              <option value="出差到客戶端拜訪">出差到客戶端拜訪</option>
+              <option value="電話聯繫 & 報價事宜 & 其他">電話聯繫 &amp; 報價事宜 &amp; 其他</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label for="crmSelectExpectedMonth" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+              案件預計產出日期 (月)
+            </label>
+            <select id="crmSelectExpectedMonth" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+              <option value="1月">1月</option>
+              <option value="2月">2月</option>
+              <option value="3月">3月</option>
+              <option value="4月">4月</option>
+              <option value="5月">5月</option>
+              <option value="6月">6月</option>
+              <option value="7月">7月</option>
+              <option value="8月">8月</option>
+              <option value="9月">9月</option>
+              <option value="10月">10月</option>
+              <option value="11月">11月</option>
+              <option value="12月">12月</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              推廣產品 (可複選)
+            </label>
+            <div id="crmPromotedProductsWrap" style="display:flex; flex-wrap:wrap; gap:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px;">
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="變頻器"> 變頻器
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="伺服"> 伺服
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="小型PLC"> 小型PLC
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="中大型PLC"> 中大型PLC
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="人機介面"> 人機介面
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; margin-right:8px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="主軸Nidec/利茗"> 主軸Nidec/利茗
+              </label>
+              <label style="font-size:0.8rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" name="crmProduct" value="其他"> 其他
+              </label>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="crmInputAmount" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                案件預估金額 (單位: 萬)
+              </label>
+              <input type="number" id="crmInputAmount" class="search-input" value="0.0" step="0.1" min="0" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; font-weight:600;">
+            </div>
+            <div>
+              <label for="crmSelectBrand" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+                競爭品牌
+              </label>
+              <select id="crmSelectBrand" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+                <option value="台灣品牌">台灣品牌</option>
+                <option value="台達品牌">台達品牌</option>
+                <option value="三菱品牌">三菱品牌</option>
+                <option value="士林品牌">士林品牌</option>
+                <option value="安川品牌">安川品牌</option>
+                <option value="其他品牌">其他品牌</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label for="crmInputDependencies" style="font-size:0.8rem; font-weight:600; color:#334155; display:block; margin-bottom:3px;">
+              依賴事項 (選填)
+            </label>
+            <input type="text" id="crmInputDependencies" class="search-input" placeholder="例如：缺料號、待提供樣機..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0;">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" id="btnCancelCrmModal" class="btn btn-secondary" style="flex:1;">取消返回</button>
+        <button type="button" id="btnSubmitCrmModal" class="btn btn-primary" style="flex:2; font-weight:600;">⚡ 確認上傳 CRM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 [新增 2] 報價單多選關聯 CRM 案件對話框 (三層優先序檢索) -->
+  <div id="crmCaseSelectorModal" class="modal hidden">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:560px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 style="margin:0; font-size:1.15rem; color:#0f172a;">🔗 選擇 CRM 關聯案件</h3>
+        <button type="button" id="btnCloseCrmCaseSelector" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <!-- 搜尋與層級過濾列 -->
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <input type="text" id="crmCaseSearchInput" class="search-input" placeholder="搜尋此客戶之案件名稱、推廣產品..." style="flex:1; margin-bottom:0;">
+        </div>
+        <p id="crmCaseTierHint" style="font-size:0.78rem; color:#64748b; margin:0 0 8px 2px;">
+          💡 依客戶精準連結專屬 CRM 商機案件，可勾選 1 至多筆進行合併報價：
+        </p>
+        <!-- 案件列表容器 -->
+        <div id="crmCaseSelectorList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" id="btnCancelCrmCaseSelector" class="btn btn-secondary" style="flex:1;">取消</button>
+        <button type="button" id="btnConfirmCrmCaseSelector" class="btn btn-primary" style="flex:2; font-weight:600;">✅ 確認綁定所選案件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 [新增] CRM 商機直式編輯表單 Modal (設高 z-index 浮於月報之上) -->
+  <div id="crmEditModal" class="modal hidden" style="z-index: 2100; align-items: center; justify-content: center; background: rgba(0,0,0,0.65);">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:520px; border-radius:12px; margin:auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4);">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <div>
+          <h3 id="crmEditModalTitle" style="margin:0; font-size:1.15rem; color:#0f172a;">📝 編輯 CRM 商機</h3>
+          <p id="crmEditModalSubtitle" style="margin:2px 0 0 0; font-size:0.8rem; color:#64748b;">修改後將即時回寫至 CRM 試算表</p>
+        </div>
+        <button type="button" id="btnCloseCrmEditModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <form id="crmEditForm" onsubmit="return false;">
+          <input type="hidden" id="crmEditRowIndex" value="">
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">客戶名稱 <span style="color:#ef4444;">*</span></label>
+            <input type="text" id="crmEditClientName" class="search-input" placeholder="客戶名稱" required style="margin-bottom:0;">
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">客戶所屬（業務人員）</label>
+            <select id="crmEditClientOwner" class="search-input" style="margin-bottom:0; cursor:pointer;">
+              <option value="">-- 請選擇 --</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">案件名稱 / 拜訪目的</label>
+            <textarea id="crmEditCaseName" class="search-input" rows="2" placeholder="案件名稱或拜訪目的" style="resize:vertical;"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">推廣產品</label>
+            <input type="text" id="crmEditProducts" class="search-input" placeholder="推廣產品型號" style="margin-bottom:0;">
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:0.85rem;">
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">預計產出月</label>
+              <input type="text" id="crmEditExpectedMonth" class="search-input" placeholder="例：2026/10" style="margin-bottom:0;">
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">預估金額 (萬)</label>
+              <input type="number" id="crmEditAmount" class="search-input" placeholder="0" min="0" step="0.1" style="margin-bottom:0;">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:0.85rem;">
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">拜訪日期</label>
+              <input type="text" id="crmEditVisitDate" class="search-input" placeholder="YYYY-MM-DD" style="margin-bottom:0;">
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">產業別</label>
+              <select id="crmEditIndustry" class="search-input" style="margin-bottom:0;">
+                <option value="電子產業 (半導體產業 & PCB產業 & AI產業...)">電子產業 (半導體產業 &amp; PCB產業 &amp; AI產業...)</option>
+                <option value="自動化設備產業(工具機 & 輸送設備 & 廠房設備...)">自動化設備產業(工具機 &amp; 輸送設備 &amp; 廠房設備...)</option>
+                <option value="節能產業(風車 & 水泵 & 空調 & 工程案...)">節能產業(風車 &amp; 水泵 &amp; 空調 &amp; 工程案...)</option>
+                <option value="通路商 (經銷商 & 二次店 & 上控...)">通路商 (經銷商 &amp; 二次店 &amp; 上控...)</option>
+                <option value="盤廠 & 機械廠">盤廠 &amp; 機械廠</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:0.85rem;">
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">通路商</label>
+              <input type="text" id="crmEditChannel" class="search-input" placeholder="直販 / 經銷商 / 代理商" style="margin-bottom:0;">
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">競爭通路 (選填)</label>
+              <input type="text" id="crmEditCompChannel" class="search-input" placeholder="競爭通路名稱" style="margin-bottom:0;">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:0.85rem;">
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">客戶分級 (性質)</label>
+              <select id="crmEditClientNature" class="search-input" style="margin-bottom:0; font-weight:600;">
+                <option value="A客戶 - 大手客戶 & 既有客戶">A客戶 - 大手客戶 &amp; 既有客戶</option>
+                <option value="B客戶 - 前一年新成交">B客戶 - 前一年新成交</option>
+                <option value="C客戶 - 預計開發及今年新成交">C客戶 - 預計開發及今年新成交</option>
+                <option value="D-A客戶 - 經銷商 大手客戶 & 既有客戶">D-A客戶 - 經銷商 大手客戶 &amp; 既有客戶</option>
+                <option value="D-B客戶 - 經銷商 前一年新成交">D-B客戶 - 經銷商 前一年新成交</option>
+                <option value="D-C客戶 - 經銷商 預計開發及今年新成交">D-C客戶 - 經銷商 預計開發及今年新成交</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:1;">
+              <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">是否為流失客戶取回</label>
+              <input type="text" id="crmEditLostRetrieved" class="search-input" placeholder="是 / 否 / 評估中" style="margin-bottom:0;">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">行動方案</label>
+            <select id="crmEditActionPlan" class="search-input" style="margin-bottom:0;">
+              <option value="出差到客戶端拜訪">出差到客戶端拜訪</option>
+              <option value="電話聯繫 & 報價事宜 & 其他">電話聯繫 &amp; 報價事宜 &amp; 其他</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">案件狀況說明</label>
+            <textarea id="crmEditStatusDesc" class="search-input" rows="2" placeholder="案件狀況說明" style="resize:vertical;"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">競爭品牌</label>
+            <input type="text" id="crmEditBrand" class="search-input" placeholder="競爭品牌" style="margin-bottom:0;">
+          </div>
+
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.9rem; margin-bottom:4px; display:block;">依賴事項</label>
+            <textarea id="crmEditDependencies" class="search-input" rows="2" placeholder="依賴事項、報價單號等" style="resize:vertical;"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; flex-shrink:0; margin-top:0.5rem;">
+        <button type="button" id="btnDeleteCrmEdit" class="btn hidden" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-weight:600; padding:6px 14px; min-width:70px;">🗑️ 刪除</button>
+        <button type="button" id="btnCancelCrmEdit" class="btn btn-secondary" style="flex:1;">取消</button>
+        <button type="button" id="btnSaveCrmEdit" class="btn btn-primary" style="flex:2; font-weight:600;">💾 儲存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 [新增 3] CRM 商機導向精簡月報預覽與雙端匯出對話框 -->
+  <div id="monthlyReportModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:820px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:6px;">
+            📊 CRM 商機訊息匯出
+          </h3>
+          <p id="monthlyReportModalDesc" style="margin:2px 0 0 0; font-size:0.8rem; color:#64748b;">自動整合客戶拜訪、商機狀態與正式報價單號（點選任一列可直接修改）</p>
+        </div>
+        <button type="button" id="btnCloseMonthlyReportModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <!-- 雙日曆與業務篩選列 -->
+        <div style="display:flex; gap:6px; align-items:center; margin-bottom:12px; background:#f8fafc; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0; flex-wrap:wrap;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; white-space:nowrap;">日期：</label>
+          <div class="date-range-picker-container">
+            <button type="button" id="monthlyReportDateRangeBtn" class="date-range-picker-btn">
+              <span class="date-range-display" id="monthlyReportDateDisplay">近 30 天</span>
+              <span class="date-range-caret">▼</span>
+            </button>
+            <input type="hidden" id="monthlyReportStartDate" value="">
+            <input type="hidden" id="monthlyReportEndDate" value="">
+          </div>
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; margin-left:6px; white-space:nowrap;">業務人員：</label>
+          <select id="monthlyReportSalesSelect" class="search-input" style="width:auto; margin-bottom:0; font-size:0.85rem; padding:4px 6px;">
+            <option value="">-- 全體業務 (主管總覽) --</option>
+          </select>
+          <button type="button" id="btnRefreshMonthlyReport" class="btn btn-secondary" style="font-size:0.8rem; padding:5px 10px; margin-left:auto;">🔄 重新載入</button>
+          <span id="crmReportStatusHint" style="font-size:0.75rem; color:#64748b; margin-left:4px; white-space:nowrap;"></span>
+        </div>
+
+        <!-- CRM 商機關鍵字搜尋列 (對齊久未聯繫客戶規格) -->
+        <div style="margin-bottom:10px; flex-shrink:0;">
+          <input type="text" id="monthlyReportSearchInput" class="search-input" placeholder="🔍 關鍵字搜尋客戶、業務、拜訪目的、案件名稱或報價單號..." style="margin-bottom:0; font-size:0.85rem; padding:6px 10px;">
+        </div>
+
+        <!-- 月報預覽表格 -->
+        <div id="monthlyReportPreviewWrap" style="overflow-x:auto;">
+          <table id="monthlyReportTable" class="monthly-report-table" style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+            <thead>
+              <tr style="background:#f1f5f9; color:#1e293b;">
+                <th class="sticky-col-client" style="min-width:120px;">客戶名稱</th>
+                <th style="min-width:85px; white-space:nowrap;">拜訪日期</th>
+                <th class="col-sales" style="min-width:60px;">業務</th>
+                <th class="col-case" style="min-width:140px;">案件名稱 / 拜訪目的</th>
+                <th class="col-month" style="min-width:65px;">預計產出</th>
+                <th class="col-amount" style="min-width:70px;">預估金額</th>
+                <th class="col-quote" style="min-width:95px;">報價單號</th>
+                <th class="col-desc" style="min-width:160px;">案件狀況說明 (CRM備註)</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyReportTableBody">
+              <!-- JS 動態填入 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" id="btnExportReportExcel" class="btn" style="flex:1; background:#10b981; color:#ffffff; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;">
+          📥 下載 Excel (.xlsx)
+        </button>
+        <button type="button" id="btnExportReportPdf" class="btn btn-primary" style="flex:1; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;">
+          🖨️ 產出 / 列印 PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 [新增 3-2] OGSM 團隊商機月報對話框 (支援雙日曆篩選與 Excel/PDF 匯出) -->
+  <div id="ogsmMonthlyReportModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:860px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:6px;">
+            📋 OGSM 日報匯出
+          </h3>
+          <p id="ogsmMonthlyReportModalDesc" style="margin:2px 0 0 0; font-size:0.8rem; color:#64748b;">整合業務日報表庫、客戶分類、推廣產品與拜訪進度（點選任一列可直接修改）</p>
+        </div>
+        <button type="button" id="btnCloseOgsmMonthlyReportModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <!-- 雙日曆與業務篩選列 -->
+        <div style="display:flex; gap:6px; align-items:center; margin-bottom:12px; background:#f8fafc; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0; flex-wrap:wrap;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; white-space:nowrap;">日期：</label>
+          <div class="date-range-picker-container">
+            <button type="button" id="ogsmReportDateRangeBtn" class="date-range-picker-btn">
+              <span class="date-range-display" id="ogsmReportDateDisplay">近 30 天</span>
+              <span class="date-range-caret">▼</span>
+            </button>
+            <input type="hidden" id="ogsmReportStartDate" value="">
+            <input type="hidden" id="ogsmReportEndDate" value="">
+          </div>
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; margin-left:6px; white-space:nowrap;">業務人員：</label>
+          <select id="ogsmReportSalesSelect" class="search-input" style="width:auto; margin-bottom:0; font-size:0.85rem; padding:4px 6px;">
+            <option value="">-- 全體業務 (主管總覽) --</option>
+          </select>
+          <button type="button" id="btnRefreshOgsmReport" class="btn btn-secondary" style="font-size:0.8rem; padding:5px 10px; margin-left:auto;">🔄 重新載入</button>
+          <span id="ogsmReportStatusHint" style="font-size:0.75rem; color:#64748b; margin-left:4px; white-space:nowrap;"></span>
+        </div>
+
+        <!-- OGSM 日報關鍵字搜尋列 (對齊久未聯繫客戶規格) -->
+        <div style="margin-bottom:10px; flex-shrink:0;">
+          <input type="text" id="ogsmReportSearchInput" class="search-input" placeholder="🔍 關鍵字搜尋客戶、推廣內容、實際拜訪紀錄或行動方案..." style="margin-bottom:0; font-size:0.85rem; padding:6px 10px;">
+        </div>
+
+        <!-- OGSM 月報預覽表格 -->
+        <div id="ogsmReportPreviewWrap" style="overflow-x:auto;">
+          <table id="ogsmReportTable" class="monthly-report-table" style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+            <thead>
+              <tr style="background:#f1f5f9; color:#1e293b;">
+                <th class="sticky-col-client" style="min-width:120px;">客戶名稱</th>
+                <th style="min-width:85px;">拜訪日期</th>
+                <th style="min-width:60px;">業務</th>
+                <th style="min-width:65px; text-align:center;">客戶分類</th>
+                <th style="min-width:140px;">計畫推廣內容</th>
+                <th style="min-width:180px;">實際拜訪紀錄 / 行程</th>
+                <th style="min-width:140px; color:#1d4ed8;">建議行動方案</th>
+                <th style="min-width:110px;">最後更新</th>
+              </tr>
+            </thead>
+            <tbody id="ogsmReportTableBody">
+              <!-- JS 動態填入 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid var(--border-color); display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" id="btnExportOgsmExcel" class="btn" style="flex:1; background:#10b981; color:#ffffff; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;">
+          📥 下載 Excel (.xlsx)
+        </button>
+        <button type="button" id="btnExportOgsmPdf" class="btn btn-primary" style="flex:1; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;">
+          🖨️ 產出 / 列印 PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- 🚀 [二級覆蓋彈窗 2] OGSM 日報快速修改浮動對話框 (浮在月報大表格之上) -->
+  <div id="ogsmCaseEditModal" class="modal hidden" style="z-index:2100; align-items:center; justify-content:center; background:rgba(0,0,0,0.65);">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.2rem; max-width:540px; border-radius:12px; margin:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.4);">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+        <h4 style="margin:0; font-size:1.05rem; color:#0f172a; display:flex; align-items:center; gap:6px;">
+          ✏️ 編輯 OGSM 拜訪紀錄
+        </h4>
+        <button type="button" id="btnCloseOgsmCaseEditModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; display:flex; flex-direction:column; gap:10px;">
+        <input type="hidden" id="editOgsmRowIndex">
+        <input type="hidden" id="editOgsmSalesName">
+        <div style="display:flex; gap:10px;">
+          <div style="flex:1;">
+            <label style="font-size:0.8rem; font-weight:bold; color:#475569;">拜訪日期</label>
+            <input type="text" id="editOgsmDate" class="search-input" style="width:100%; margin-top:2px; font-size:0.88rem;" readonly>
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:0.8rem; font-weight:bold; color:#475569;">負責業務</label>
+            <input type="text" id="editOgsmSales" class="search-input" style="width:100%; margin-top:2px; font-size:0.88rem;" readonly>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <div style="flex:2;">
+            <label style="font-size:0.8rem; font-weight:bold; color:#475569;">客戶名稱</label>
+            <input type="text" id="editOgsmClientName" class="search-input" style="width:100%; margin-top:2px; font-size:0.88rem;" readonly>
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:0.8rem; font-weight:bold; color:#475569;">客戶分類</label>
+            <select id="editOgsmClientRating" class="search-input" style="width:100%; margin-top:2px; font-size:0.88rem;">
+              <option value="A客戶 - 大手客戶 & 既有客戶">A客戶 - 大手客戶 &amp; 既有客戶</option>
+              <option value="B客戶 - 前一年新成交">B客戶 - 前一年新成交</option>
+              <option value="C客戶 - 預計開發及今年新成交">C客戶 - 預計開發及今年新成交</option>
+              <option value="D-A客戶 - 經銷商 大手客戶 & 既有客戶">D-A客戶 - 經銷商 大手客戶 &amp; 既有客戶</option>
+              <option value="D-B客戶 - 經銷商 前一年新成交">D-B客戶 - 經銷商 前一年新成交</option>
+              <option value="D-C客戶 - 經銷商 預計開發及今年新成交">D-C客戶 - 經銷商 預計開發及今年新成交</option>
+              <option value="其它">其它</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:0.8rem; font-weight:bold; color:#475569;">計畫推廣內容</label>
+          <input type="text" id="editOgsmPlanPromotion" class="search-input" style="width:100%; margin-top:2px; font-size:0.88rem;">
+        </div>
+        <div>
+          <label style="font-size:0.8rem; font-weight:bold; color:#475569;">實際拜訪紀錄 / 行程結果</label>
+          <textarea id="editOgsmActualProgress" rows="4" class="search-input" style="width:100%; margin-top:2px; font-size:0.85rem; line-height:1.4; resize:vertical;"></textarea>
+        </div>
+        <div id="editOgsmActionSuggestionWrap" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 10px;">
+          <label style="font-size:0.8rem; font-weight:bold; color:#1d4ed8; display:flex; align-items:center; gap:4px; margin-bottom:4px;">
+            💡 建議行動方案
+          </label>
+          <textarea id="editOgsmActionSuggestion" rows="2" class="search-input" style="width:100%; margin-top:0; font-size:0.85rem; line-height:1.4; resize:vertical; background:#ffffff; border-color:#93c5fd;" placeholder="請輸入指導方針或建議行動方案..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.5rem;">
+        <button type="button" id="btnCancelOgsmCaseEdit" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+        <button type="button" id="btnSaveOgsmCaseEdit" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; font-weight:bold;">💾 儲存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚨 [新增 1] 客戶拜訪跟催清單對話框 (Modal) -->
+  <div id="followUpModal" class="modal hidden">
+    <div class="modal-content follow-up-modal-wide" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:6px;">
+            🚨 久未聯繫客戶清單 (<span id="followUpCount">0</span>)
+          </h3>
+          <button type="button" id="btnOpenFollowUpSettings" class="btn-icon" title="自訂久未聯繫天數門檻" style="padding:4px 6px; font-size:1rem; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; cursor:pointer;">
+            ⚙️
+          </button>
+          <!-- 檢視開關：依天數倒序 vs 依業務分組 -->
+          <div id="followUpViewToggleGroup" class="follow-up-view-toggle">
+            <button type="button" id="btnFollowUpViewDays" class="btn-view-toggle active" title="全公司依未聯繫天數倒序，即刻鎖定最危急客戶">
+              📅 依天數排序
+            </button>
+            <button type="button" id="btnFollowUpViewSales" class="btn-view-toggle" title="依業務主管與組員帶狀分組，方便管考會議檢討">
+              👥 依業務分組
+            </button>
+          </div>
+        </div>
+        <button id="btnCloseFollowUpModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 快速篩選下拉列 (警示分級 + 負責業務) -->
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-shrink:0; flex-wrap:wrap;">
+        <div style="flex:1; min-width:160px;">
+          <select id="selectFollowUpFilter" class="search-input" style="font-size:0.85rem; font-weight:600; padding:6px 10px; margin-bottom:0; background:#ffffff; border-color:#cbd5e1; cursor:pointer;">
+            <option value="all">全部客戶 (<span id="filterAllCount">0</span>)</option>
+            <option value="reassigned">👑 指派他人運作 (<span id="filterReassignedCount">0</span>)</option>
+            <option value="red">🔴 A級客戶久未聯繫 (<span id="filterRedCount">0</span>)</option>
+            <option value="yellow">🟡 B/C級拜訪提醒 (<span id="filterYellowCount">0</span>)</option>
+          </select>
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <select id="selectFollowUpSales" class="search-input" style="font-size:0.85rem; font-weight:600; padding:6px 10px; margin-bottom:0; background:#ffffff; border-color:#cbd5e1; cursor:pointer;">
+            <option value="">-- 全部業務員 --</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px; flex-shrink:0;">
+        <input type="text" id="followUpSearchInput" class="search-input" placeholder="🔍 關鍵字搜尋客戶、分級、案件名稱、推廣內容或備註..." style="margin-bottom:0; font-size:0.85rem; padding:6px 10px;">
+      </div>
+
+      <div id="followUpListContainer" class="follow-up-list-container" style="overflow-y:auto; flex:1; min-height:180px; display:flex; flex-direction:column; gap:8px; padding-right:2px;">
+        <!-- 由 JavaScript 動態生成跟催客戶卡片 -->
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; margin-top:0.5rem; flex-shrink:0;">
+        <span style="font-size:0.78rem; color:#64748b;">提示：點擊「立即排訪」可跳轉日報；點擊「不聯繫」可轉送不聯繫客戶審查專區</span>
+        <button type="button" id="btnCloseFollowUpFooter" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⚙️ [新增 2] 自訂跟催天數門檻設定對話框 (Modal) -->
+  <div id="followUpSettingsModal" class="modal hidden">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:480px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">⚙️ 久未聯繫天數門檻設定</h3>
+        <button id="btnCloseFollowUpSettings" class="btn-close">&times;</button>
+      </div>
+
+      <div class="modal-body" style="overflow-y:auto; flex:1;">
+        <p style="font-size:0.82rem; color:#64748b; margin-bottom:12px; line-height:1.4;">
+          您可以微調個人久未聯繫門檻。當最後拜訪日（或新業務轉派日）超過設定天數時，系統將自動亮燈提醒。
+        </p>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              🔴 A 級 / D-A 級（持續大手）：逾期亮紅燈天數
+            </label>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="number" id="settingDaysA" class="search-input" min="1" max="180" value="14" style="margin-bottom:0; width:100px; text-align:center; font-weight:bold;">
+              <span style="font-size:0.85rem; color:#475569;">天未拜訪即亮紅燈（預設 14 天）</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              🟡 B 級 / D-B 級（前年新客）：逾期提醒天數
+            </label>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="number" id="settingDaysB" class="search-input" min="1" max="180" value="30" style="margin-bottom:0; width:100px; text-align:center; font-weight:bold;">
+              <span style="font-size:0.85rem; color:#475569;">天未拜訪即提醒（預設 30 天）</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              🟡 C 級 / D-C 級（今年新客/潛在客）：逾期提醒天數
+            </label>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="number" id="settingDaysC" class="search-input" min="1" max="180" value="30" style="margin-bottom:0; width:100px; text-align:center; font-weight:bold;">
+              <span style="font-size:0.85rem; color:#475569;">天未拜訪即提醒（預設 30 天）</span>
+            </div>
+          </div>
+
+          <div class="form-group" id="settingDistributorGroup" style="margin-bottom:0; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+            <label style="font-size:0.85rem; font-weight:600; color:#0f172a; display:block; margin-bottom:4px;">
+              🏢 經銷商（赫力、贊翔、台瓷、漢銓）：未聯繫提醒
+            </label>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="number" id="settingDaysDistributor" class="search-input" min="1" max="180" value="14" style="margin-bottom:0; width:100px; text-align:center; font-weight:bold; background:#ffffff;">
+              <span style="font-size:0.85rem; color:#475569;">天未聯繫提醒（其餘經銷商不提醒）</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnResetFollowUpSettings" class="btn btn-secondary" style="font-size:0.82rem; padding:6px 12px;">恢復預設</button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="btnCancelFollowUpSettings" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+          <button type="button" id="btnSaveFollowUpSettings" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; font-weight:bold;">💾 儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎯 [新增 16] 案件追蹤 (KPI) 管理看板對話框 (Modal) -->
+  <div id="caseTrackingModal" class="modal hidden">
+    <div class="modal-content kpi-modal-wide" style="max-height:92vh; max-height:92dvh; display:flex; flex-direction:column; padding:1.25rem;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <div>
+          <h3 id="caseTrackingModalTitle" style="margin:0; font-size:1.2rem; color:#4338ca; display:flex; align-items:center; gap:8px;">
+            🎯 案件追蹤 (KPI) 管理看板
+          </h3>
+          <p style="margin:2px 0 0 0; font-size:0.8rem; color:#64748b;">
+            北區營業人員績效案件管考：藍底標記「新」為新客戶，其餘為既有客戶新案
+          </p>
+        </div>
+        <button id="btnCloseCaseTrackingModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 頂部過濾與控制工具列 -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px; flex-shrink:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <!-- 業務切換 (主管可切換) -->
+          <div style="display:flex; align-items:center; gap:6px;">
+            <label for="kpiSalesFilter" style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:0;">責任業務：</label>
+            <select id="kpiSalesFilter" class="search-input" style="font-size:0.85rem; padding:4px 8px; margin-bottom:0; width:130px; background:#ffffff;">
+              <!-- 動態載入業務名單 -->
+            </select>
+          </div>
+
+          <!-- 快速按鈕群 -->
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btnAddNewKpiCase" class="btn btn-primary btn-sm" style="font-size:0.82rem; font-weight:600; padding:5px 10px; display:flex; align-items:center; gap:4px;">
+              ➕ 新增追蹤案件
+            </button>
+            <button type="button" id="btnRefreshKpiCases" class="btn btn-secondary btn-sm" style="font-size:0.82rem; font-weight:600; padding:5px 10px; display:flex; align-items:center; gap:4px;" title="重新載入案件追蹤最新數據">
+              🔄 重新整理
+            </button>
+          </div>
+        </div>
+
+        <!-- 分類切換按鈕組 -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <div id="kpiFilterTabs" style="display:flex; gap:4px; flex-wrap:wrap;">
+            <button type="button" class="btn-filter-tab active" data-filter="all">全部案件 (<span id="kpiCountAll">0</span>)</button>
+            <button type="button" class="btn-filter-tab" data-filter="new" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">🌟 新客戶開發 (<span id="kpiCountNew">0</span>)</button>
+            <button type="button" class="btn-filter-tab" data-filter="existing">既有客戶新案 (<span id="kpiCountExisting">0</span>)</button>
+            <button type="button" class="btn-filter-tab" data-filter="closed" style="background:#f0fdf4; color:#15803d; border-color:#bbf7d0;">✅ 已取單 (V) (<span id="kpiCountClosed">0</span>)</button>
+            <button type="button" class="btn-filter-tab" data-filter="ongoing">⏳ 進行中 (<span id="kpiCountOngoing">0</span>)</button>
+            <button type="button" class="btn-filter-tab" data-filter="shipped" style="background:#f0f9ff; color:#0369a1; border-color:#bae6fd;">📦 歷史封存 (<span id="kpiCountShipped">0</span>)</button>
+          </div>
+        </div>
+
+        <!-- 獨立全寬關鍵字搜尋框 (對齊久未聯繫客戶規格) -->
+        <div style="margin-top:2px;">
+          <input type="text" id="kpiSearchInput" class="search-input" placeholder="🔍 關鍵字搜尋客戶、案件說明、規格、類別或取單時間..." style="margin-bottom:0; font-size:0.85rem; padding:6px 10px; background:#ffffff;">
+        </div>
+      </div>
+
+      <!-- 案件卡片清單主容器 -->
+      <div id="kpiCaseListContainer" class="modal-body" style="overflow-y:auto; flex:1; min-height:180px; padding-right:4px; display:flex; flex-direction:column; gap:8px;">
+        <div style="text-align:center; padding:30px; color:#94a3b8;">
+          ⏳ 正在載入案件追蹤資料...
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; margin-top:0.5rem; flex-shrink:0;">
+        <span id="kpiSummaryText" style="font-size:0.82rem; color:#64748b; font-weight:600;">共 0 筆案件，總商機：0.0 萬元</span>
+        <button type="button" id="btnCloseCaseTrackingBottom" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📝 [新增 17] 案件追蹤詳細編輯 / 新增對話框 (Modal) -->
+  <div id="kpiCaseEditModal" class="modal hidden" style="z-index: 2200; align-items: center; justify-content: center; background: rgba(0,0,0,0.65);">
+    <div class="modal-content" style="max-height:88vh; max-height:88dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:540px; border-radius:12px; margin:auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4);">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+        <h3 id="kpiCaseEditModalTitle" style="margin:0; font-size:1.1rem; color:#4338ca; display:flex; align-items:center; gap:6px;">
+          📝 編輯追蹤案件
+        </h3>
+        <button id="btnCloseKpiCaseEditModal" class="btn-close">&times;</button>
+      </div>
+
+      <div class="modal-body" style="overflow-y:auto; flex:1; min-height:0; padding-right:4px;">
+        <form id="kpiCaseEditForm" onsubmit="return false;">
+          <input type="hidden" id="kpiEditRowIndex" value="">
+          <input type="hidden" id="kpiEditOrigStatusDesc" value="">
+
+          <!-- 客戶名稱 (既有案件鎖定唯讀，新增案件開放輸入四字) -->
+          <div class="form-group" style="margin-bottom:0.85rem; position:relative;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <label for="kpiEditClientName" style="font-weight:600; font-size:0.85rem; color:#334155; margin-bottom:0;">
+                客戶名稱 <span style="color:#ef4444;">*</span>
+              </label>
+              <span id="kpiEditClientBadge" style="display:none; font-size:0.72rem; padding:2px 6px; border-radius:4px; background:#f1f5f9; color:#475569; font-weight:600;">需填四個字</span>
+            </div>
+            <input type="text" id="kpiEditClientName" class="search-input" maxlength="4" placeholder="請輸入四個字..." required autocomplete="off" style="margin-bottom:0; font-weight:600;">
+            <div id="kpiClientAutocomplete" class="autocomplete-dropdown hidden"></div>
+          </div>
+
+          <!-- 新客戶標記開關 -->
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:0; font-weight:600; font-size:0.85rem; color:#1e40af;">
+              <input type="checkbox" id="kpiEditIsNewClient" style="width:17px; height:17px; accent-color:#2563eb; cursor:pointer;">
+              <span>🌟 新客戶開發（圖一藍底標記『新』）</span>
+            </label>
+          </div>
+
+          <!-- 提出日期 & 取單月份 -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:0.85rem;">
+            <div>
+              <label for="kpiEditDate" style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:3px;">提出日期</label>
+              <input type="date" id="kpiEditDate" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; background:#ffffff;">
+            </div>
+            <div>
+              <label for="kpiEditExpectedMonth" style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:3px;">取單時間 (月份/季度)</label>
+              <input type="text" id="kpiEditExpectedMonth" list="kpiExpectedMonthList" class="search-input" placeholder="可點選或自訂（例：10月、Q4、2027/05）..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; background:#ffffff;">
+              <datalist id="kpiExpectedMonthList">
+                <option value="1月"></option>
+                <option value="2月"></option>
+                <option value="3月"></option>
+                <option value="4月"></option>
+                <option value="5月"></option>
+                <option value="6月"></option>
+                <option value="7月"></option>
+                <option value="8月"></option>
+                <option value="9月"></option>
+                <option value="10月"></option>
+                <option value="11月"></option>
+                <option value="12月"></option>
+                <option value="Q1"></option>
+                <option value="Q2"></option>
+                <option value="Q3"></option>
+                <option value="Q4"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <!-- 產品中分類 (23項標準規格，分組矩陣複選) -->
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:4px;">
+              產品類別 (中分類規格，點擊可複選) <span style="color:#ef4444;">*</span>
+            </label>
+            <input type="hidden" id="kpiEditSubcategory" value="">
+            <div id="kpiEditSubcategoryMatrix" class="subcat-matrix-container"></div>
+          </div>
+
+          <!-- 案件狀況說明 (規格/數量/案件名稱/設備名稱) -->
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label for="kpiEditStatusDesc" style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:3px;">
+              案件狀況說明 (規格/數量/設備名稱) <span style="color:#ef4444;">*</span>
+            </label>
+            <textarea id="kpiEditStatusDesc" class="search-input" rows="2" placeholder="例：SDP-150A2A*2套，九月出貨，預計推廣SDC..." required style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; resize:vertical;"></textarea>
+          </div>
+
+          <!-- 商機金額 & 取單否打 V -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:0.85rem; align-items:center;">
+            <div>
+              <label for="kpiEditAmount" style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:3px;">商機 (單位: 萬元)</label>
+              <input type="number" id="kpiEditAmount" class="search-input" step="0.01" min="0" value="0.0" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; background:#ffffff;">
+            </div>
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px 10px; margin-top:16px;">
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:0; font-weight:700; font-size:0.88rem; color:#15803d;">
+                <input type="checkbox" id="kpiEditIsClosed" style="width:18px; height:18px; accent-color:#16a34a; cursor:pointer;">
+                <span>✅ 取單否 (請打 V)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 已出貨封存開關 (勾選後封存至歷史案件區) -->
+          <div id="kpiEditShippedWrap" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem; background:#f0f9ff; border:1px solid #bae6fd; padding:8px 12px; border-radius:8px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:0; font-weight:600; font-size:0.85rem; color:#0369a1;">
+              <input type="checkbox" id="kpiEditIsShipped" style="width:18px; height:18px; accent-color:#0284c7; cursor:pointer;">
+              <span>📦 已出貨（勾選後移出進行中，封存至「歷史案件」區）</span>
+            </label>
+          </div>
+
+          <!-- 依賴事項 -->
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="kpiEditDependencies" style="font-weight:600; font-size:0.82rem; color:#334155; display:block; margin-bottom:3px;">依賴事項 (交期、技術支援等)</label>
+            <textarea id="kpiEditDependencies" class="search-input" rows="2" placeholder="例：已經取單、交期2026.10，請RD評估SDP..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; resize:vertical;"></textarea>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; gap:0.5rem; flex-shrink:0; margin-top:0.5rem; justify-content:space-between;">
+        <button type="button" id="btnDeleteKpiCaseModal" class="btn btn-danger hidden" style="font-size:0.85rem; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; padding:6px 14px; font-weight:600;">🗑️ 刪除案件</button>
+        <div style="display:flex; gap:0.5rem; flex:1; justify-content:flex-end;">
+          <button type="button" id="btnCancelKpiCaseEdit" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">取消</button>
+          <button type="button" id="btnSaveKpiCaseEdit" class="btn btn-primary" style="flex:2; font-weight:600; font-size:0.85rem; padding:6px 20px;">💾 儲存追蹤資料</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚫 [新增 3] 提報客戶不聯繫對話框 (Modal) -->
+  <div id="noContactModal" class="modal hidden">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:480px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.1rem; color:#be123c; display:flex; align-items:center; gap:6px;">
+          🚫 提報客戶列為不聯繫
+        </h3>
+        <button id="btnCloseNoContactModal" class="btn-close">&times;</button>
+      </div>
+
+      <div class="modal-body" style="overflow-y:auto; flex:1;">
+        <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:8px; padding:10px; margin-bottom:12px;">
+          <div style="font-size:0.85rem; font-weight:700; color:#9f1239; margin-bottom:2px;" id="noContactClientTitle">客戶名稱</div>
+          <div style="font-size:0.78rem; color:#64748b;" id="noContactClientMeta">負責業務：- | 分級：-</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            請選擇不聯繫主要原因 (必選)
+          </label>
+          <select id="noContactReasonType" class="search-input" style="font-size:0.9rem; padding:8px 10px; margin-bottom:0; font-weight:600; background:#ffffff;">
+            <option value="價格無競爭優勢">價格無競爭優勢</option>
+            <option value="客戶暫無採購需求 / 專案終止">客戶暫無採購需求 / 專案終止</option>
+            <option value="窗口離職 / 人事異動失聯">窗口離職 / 人事異動失聯</option>
+            <option value="客戶轉向競品品牌採購">客戶轉向競品品牌採購</option>
+            <option value="客戶歇業 / 產線停產">客戶歇業 / 產線停產</option>
+            <option value="其他特殊原因">其他特殊原因</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            補充詳細說明 (選填)
+          </label>
+          <textarea id="noContactReasonDesc" class="search-input" rows="3" placeholder="請簡述與客戶互動現況，供管理審查了解..." style="font-size:0.85rem; line-height:1.4; resize:vertical;"></textarea>
+        </div>
+
+        <div style="background:#f1f5f9; border-radius:6px; padding:8px 10px; font-size:0.75rem; color:#475569; line-height:1.4;">
+          ℹ️ <b>送審機制說明</b>：送出後此客戶將從您的久未聯繫清單移出，並即刻轉送至「不聯繫客戶審查專區」。若評估仍有商機，可重新指派他人接手攻略。
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnCancelNoContact" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+        <button type="button" id="btnConfirmSubmitNoContact" class="btn btn-primary" style="background:#be123c; border-color:#9f1239; font-size:0.85rem; padding:6px 18px; font-weight:bold;">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔄 [新增 4] 不聯繫客戶審查專區對話框 (Modal) -->
+  <div id="managerReviewModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:780px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#4c1d95; display:flex; align-items:center; gap:6px;">
+            🔄 不聯繫客戶審查專區 (<span id="managerReviewCount">0</span>)
+          </h3>
+          <p style="margin:2px 0 0 0; font-size:0.75rem; color:#64748b;">
+            審查組員提報之不聯繫客戶，可了解原因並執行【指派他人運作】、【結案封存】或【退回原業務繼續運作】
+          </p>
+        </div>
+        <button id="btnCloseManagerReviewModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 分頁標籤組：待審查 / 審查與交辦紀錄 / 結案封存庫 -->
+      <div class="manager-review-tabs" style="display:flex; gap:8px; margin-bottom:10px; border-bottom:1px solid #e2e8f0; padding-bottom:8px; flex-shrink:0;">
+        <button type="button" id="btnTabReviewPending" class="btn-filter-tag active" style="font-weight:bold; font-size:0.85rem; padding:6px 14px;">待審查 (<span id="managerReviewPendingCount">0</span>)</button>
+        <button type="button" id="btnTabReviewHistory" class="btn-filter-tag" style="font-size:0.85rem; padding:6px 14px; color:#1e40af; background:#eff6ff; border-color:#bfdbfe;">📜 審查與交辦紀錄 (<span id="managerReviewHistoryCount">0</span>)</button>
+        <button type="button" id="btnTabReviewArchive" class="btn-filter-tag" style="font-size:0.85rem; padding:6px 14px; color:#475569; background:#f1f5f9; border-color:#cbd5e1;">🗄️ 結案封存庫 (<span id="managerReviewArchiveCount">0</span>)</button>
+      </div>
+
+      <!-- 不聯繫客戶審查關鍵字搜尋列 (對齊久未聯繫客戶規格) -->
+      <div style="margin-bottom:10px; flex-shrink:0;">
+        <input type="text" id="managerReviewSearchInput" class="search-input" placeholder="🔍 關鍵字搜尋審查客戶、業務、停聯原因或方針..." style="margin-bottom:0; font-size:0.85rem; padding:6px 10px;">
+      </div>
+
+      <!-- 容器 1: 待審查列表 -->
+      <div id="managerReviewListContainer" class="manager-review-list-container" style="overflow-y:auto; flex:1; min-height:220px; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
+        <!-- 由 JavaScript 動態生成待審卡片 -->
+      </div>
+
+      <!-- 容器 2: 審查歷程紀錄 -->
+      <div id="managerReviewHistoryContainer" class="manager-review-list-container hidden" style="overflow-y:auto; flex:1; min-height:220px; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
+        <!-- 由 JavaScript 動態生成歷程卡片 -->
+      </div>
+
+      <!-- 容器 3: 封存客戶庫 -->
+      <div id="managerReviewArchiveContainer" class="manager-review-list-container hidden" style="overflow-y:auto; flex:1; min-height:220px; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
+        <!-- 由 JavaScript 動態生成封存客戶卡片 -->
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.5rem; flex-shrink:0;">
+        <button type="button" id="btnRefreshManagerReview" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">🔄 重新整理</button>
+        <button type="button" id="btnCloseManagerReviewFooter" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 改派新業務指派子對話框 (Sub-Modal) -->
+  <div id="reassignSubModal" class="modal hidden" style="z-index:10050;">
+    <div class="modal-content" style="max-height:80vh; max-height:80dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:440px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.05rem; color:#1e40af;">👤 指派他人運作</h3>
+        <button id="btnCloseReassignSubModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1;">
+        <div style="font-size:0.85rem; font-weight:bold; color:#1e293b; margin-bottom:8px;" id="reassignTargetClientName">客戶：-</div>
+        
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            指派新業務員 (必選)
+          </label>
+          <select id="reassignNewOwnerSelect" class="search-input" style="font-size:0.9rem; padding:8px 10px; margin-bottom:0; font-weight:600; background:#ffffff;">
+            <!-- 由 JS 動態注入組員 -->
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            交辦事項與運作方向 (選填)
+          </label>
+          <textarea id="reassignManagerNote" class="search-input" rows="2" placeholder="例如：由資深業務重新切入、主推高階機能品項..." style="font-size:0.85rem; resize:vertical;"></textarea>
+        </div>
+
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 10px; font-size:0.75rem; color:#1e40af; line-height:1.4;">
+          💡 <b>緩衝期起算</b>：確認改派後，新業務的聯繫起算日將設為今天，給予全新拜訪寬限期（A 級 14 天 / B 級 30 天 / C 級 30 天），不會首日亮紅燈。
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnCancelReassignSub" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+        <button type="button" id="btnConfirmReassignSub" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; font-weight:bold;">✅ 確認指派</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📢 [新增 5] 任務交辦對話框 (Modal) -->
+  <div id="assignFollowUpModal" class="modal hidden" style="z-index:10050;">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:460px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.1rem; color:#6d28d9; display:flex; align-items:center; gap:6px;">
+          📢 任務交辦
+        </h3>
+        <button id="btnCloseAssignFollowUpModal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y:auto; flex:1;">
+        <div style="font-size:0.9rem; font-weight:bold; color:#1e293b; margin-bottom:4px;" id="assignFollowUpTargetClient">目標客戶：-</div>
+        <div style="font-size:0.8rem; color:#64748b; margin-bottom:12px;" id="assignFollowUpTargetMeta">原負責業務：-</div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            指派受派業務 (必選)
+          </label>
+          <select id="assignFollowUpNewOwnerSelect" class="search-input" style="font-size:0.9rem; padding:8px 10px; margin-bottom:0; font-weight:600; background:#ffffff;">
+            <!-- 動態注入組員名單 -->
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            指定完成期限 (預設一週)
+          </label>
+          <input type="date" id="assignFollowUpDeadlineInput" class="search-input" style="font-size:0.9rem; padding:8px 10px; margin-bottom:0; background:#ffffff;">
+        </div>
+
+        <div class="form-group" style="margin-bottom:6px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            建議行動方案
+          </label>
+          <textarea id="assignFollowUpManagerNote" class="search-input" rows="3" placeholder="例如：此客戶為關鍵客戶，請業務於期限內排訪並協同拜訪..." style="font-size:0.85rem; padding:8px; resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnCancelAssignFollowUp" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+        <button type="button" id="btnConfirmAssignFollowUp" class="btn btn-primary" style="background:#6d28d9; border-color:#5b21b6; font-size:0.85rem; padding:6px 18px; font-weight:bold;">📢 確認交辦</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loadingOverlayText">處理中...</p>
+  </div>
+
+  <!-- 輕量浮動通知 (Toast) -->
+  <div id="ogsmToast" class="ogsm-toast"></div>
+
+  <!-- 🚀 [共用桌機版風格] 日期範圍選取浮動月曆 (RangeCalendarPopup) -->
+  <div id="webDateRangePickerPopup" class="web-date-range-popup hidden">
+    <div class="drp-header">
+      <button type="button" class="drp-nav-btn" id="drpPrevBtn" title="上一月">&lt;</button>
+      <div class="drp-title" id="drpTitle">2026 年 九月</div>
+      <button type="button" class="drp-nav-btn" id="drpNextBtn" title="下一月">&gt;</button>
+    </div>
+    <div class="drp-weekdays">
+      <span class="drp-we">日</span>
+      <span>一</span>
+      <span>二</span>
+      <span>三</span>
+      <span>四</span>
+      <span>五</span>
+      <span class="drp-we">六</span>
+    </div>
+    <div class="drp-grid" id="drpGrid">
+      <!-- 42 個日期格由 JS 動態生成 -->
+    </div>
+    <div class="drp-status" id="drpStatus">2026/08/25 ～ 2026/09/24</div>
+    <div class="drp-footer">
+      <button type="button" class="drp-btn-clear" id="drpBtnClear">清除</button>
+      <button type="button" class="drp-btn-ok" id="drpBtnOk">確定</button>
+    </div>
+  </div>
+
+  <!-- 最高管理員專屬業務權限與在職名單管理對話框 (Modal) -->
+  <div id="permModal" class="modal hidden">
+    <div class="modal-content" style="max-height:85vh; max-height:85dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:500px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 id="permModalTitle" style="margin:0; font-size:1.1rem; color:#1e1b4b; display:flex; align-items:center; gap:6px;">
+          👑 業務權限與系統設定 (最高管理員專屬)
+        </h3>
+        <button id="btnClosePermModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 👑 三分頁標籤組：在職名單管理 / 組員調閱權限 / 主管名單與移交 -->
+      <div class="perm-tabs-container">
+        <button type="button" id="btnTabPermMembers" class="perm-tab-btn active">👥 在職名單</button>
+        <button type="button" id="btnTabPermView" class="perm-tab-btn">🔐 組員調閱</button>
+        <button type="button" id="btnTabPermManagers" class="perm-tab-btn">👑 主管與移交</button>
+      </div>
+
+      <!-- 分頁 1: 在職名單管理 (啟用/停用/新增/刪除) -->
+      <div id="permMembersTabBody" class="modal-body" style="overflow-y:auto; flex:1;">
+        <p style="font-size:0.8rem; color:#64748b; margin-bottom:10px; line-height:1.4;">
+          勾選【啟用】之同仁將顯示於全系統 OGSM、CRM、跟催及任務交辦下拉選單中；未勾選者自動隱藏。
+        </p>
+
+        <!-- 新增同仁輸入列 -->
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+          <input type="text" id="inputNewMemberName" class="search-input" placeholder="輸入新同仁姓名 (如：林大明)..." style="flex:1; margin-bottom:0; font-size:0.85rem; padding:6px 10px;">
+          <button type="button" id="btnAddNewMember" class="btn btn-primary" style="font-size:0.82rem; padding:6px 14px; white-space:nowrap; background:#4f46e5; border-color:#4338ca;">➕ 新增同仁</button>
+        </div>
+
+        <div id="activeMembersListContainer" style="max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px;">
+          <!-- 由 JavaScript 動態生成在職同仁列 (含啟用開關與刪除按鈕) -->
+        </div>
+      </div>
+
+      <!-- 分頁 2: 組員調閱權限 (原本檢視權限設定) -->
+      <div id="permViewTabBody" class="modal-body hidden" style="overflow-y:auto; flex:1;">
+        <p style="font-size:0.8rem; color:#64748b; margin-bottom:10px; line-height:1.4;">
+          設定指定同仁登入時可調閱的成員日報與月曆圓點指標。設定後即刻儲存至雲端「檢視權限」試算表。
+        </p>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label style="font-size:0.85rem; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+            1. 選擇要設定權限的業務人員：
+          </label>
+          <select id="permTargetUserSelect" class="form-control" style="width:100%; font-size:0.92rem; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff;">
+            <!-- 動態填入成員 -->
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="font-size:0.85rem; font-weight:600; color:#334155; margin:0;">
+              2. 勾選此人員可檢視的組員名單：
+            </label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btnPermSelectAll" style="font-size:0.75rem; padding:2px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; cursor:pointer;">全選</button>
+              <button type="button" id="btnPermClearAll" style="font-size:0.75rem; padding:2px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; cursor:pointer;">僅自己</button>
+            </div>
+          </div>
+          <div id="permMembersCheckboxContainer" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; max-height:220px; overflow-y:auto;">
+            <!-- 動態填入核取方塊 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 3: 主管名單與移交 (最高權限轉讓 / 專案主管指派) -->
+      <div id="permManagersTabBody" class="modal-body hidden" style="overflow-y:auto; flex:1;">
+        <!-- 區塊 A：最高管理權限持有與移交 -->
+        <div style="background:#fef3c7; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-weight:700; color:#92400e; font-size:0.88rem; display:flex; align-items:center; gap:4px;">
+              👑 最高管理權限持有者
+            </span>
+            <button type="button" id="btnToggleTransferBox" class="btn btn-sm" style="font-size:0.75rem; padding:3px 8px; background:#d97706; color:#ffffff; border:none; border-radius:4px; cursor:pointer;">
+              🔄 轉讓最高權限
+            </button>
+          </div>
+          <div style="font-size:0.85rem; color:#78350f;">
+            現任持有者：<strong id="labelCurrentSuperAdmin">載入中...</strong> (<span id="labelCurrentSuperAdminEmail">載入中...</span>)
+          </div>
+
+          <!-- 轉讓展開表單 (預設隱藏) -->
+          <div id="transferSuperAdminBox" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed #f59e0b;">
+            <div style="margin-bottom:8px;">
+              <label style="font-size:0.8rem; font-weight:600; color:#92400e; display:block; margin-bottom:2px;">1. 選擇接任同仁：</label>
+              <select id="selectTransferTarget" class="form-control" style="width:100%; font-size:0.85rem; padding:5px 8px; border:1px solid #d97706; border-radius:4px; background:#fff;">
+                <!-- 動態注入在職同仁 -->
+              </select>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:0.8rem; font-weight:600; color:#92400e; display:block; margin-bottom:2px;">2. 接任者 Google 帳號 Email (實名綁定)：</label>
+              <input type="email" id="inputTransferEmail" class="search-input" placeholder="例如：name@example.com" style="width:100%; font-size:0.85rem; padding:5px 8px; margin-bottom:0;">
+            </div>
+            <div style="font-size:0.75rem; color:#b91c1c; margin-bottom:8px; line-height:1.3;">
+              ⚠️ 警告：轉讓後您將立即失去最高管理權限及此設定視窗之存取權，請務必再三確認！
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:6px;">
+              <button type="button" id="btnCancelTransfer" class="btn btn-sm btn-secondary" style="font-size:0.75rem; padding:4px 10px;">取消</button>
+              <button type="button" id="btnExecuteTransfer" class="btn btn-sm btn-danger" style="font-size:0.75rem; padding:4px 12px; background:#dc2626; color:#fff; border:none; border-radius:4px; font-weight:600;">🚨 確認轉讓最高權限</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 區塊 B：專案主管名單設定 -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="font-size:0.85rem; font-weight:700; color:#1e293b; margin:0;">
+              🎖️ 專案主管名單指派 (具專案維護與指派權限)
+            </label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btnMgrSelectAll" style="font-size:0.75rem; padding:2px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; cursor:pointer;">全選</button>
+              <button type="button" id="btnMgrClearAll" style="font-size:0.75rem; padding:2px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; cursor:pointer;">全清</button>
+            </div>
+          </div>
+          <p style="font-size:0.78rem; color:#64748b; margin-bottom:8px; line-height:1.3;">
+            經勾選之同仁將獲得專案主管身分，享有重點專案攻堅的「新增、修改、封存、刪除分頁」及「新客戶指派」權限。
+          </p>
+          <div id="permManagersCheckboxContainer" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; max-height:190px; overflow-y:auto;">
+            <!-- 動態填入主管勾選核取方塊 -->
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnCancelPermModal" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">取消</button>
+        <button type="button" id="btnSavePermissions" class="btn btn-primary" style="font-size:0.85rem; padding:6px 16px; background:#4f46e5; border-color:#4338ca;">💾 儲存權限設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔥 [新增 23] 重點專案管理看板對話框 (Modal) -->
+  <div id="projectTrackingModal" class="modal hidden">
+    <div class="modal-content project-modal-wide" style="max-height:92vh; max-height:92dvh; display:flex; flex-direction:column;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-shrink:0;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#c2410c; display:flex; align-items:center; gap:6px;">
+            重點專案看板
+            <span id="projectOfflineBadge" class="hidden" style="font-size:0.7rem; background:#fee2e2; color:#b91c1c; padding:2px 7px; border-radius:10px; font-weight:600;">離線暫存</span>
+          </h3>
+          <p style="margin:2px 0 0 0; font-size:0.76rem; color:#64748b;">
+            追蹤各專案客戶推進進度、跟催燈號與主管跨部門支援
+          </p>
+        </div>
+        <button id="btnCloseProjectTrackingModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 專案動態標籤列容器：左側滾動標籤，右側固定「🛠️ 專案編輯」按鈕 -->
+      <div class="project-tabs-header-wrap" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-bottom:6px; margin-bottom:8px; flex-shrink:0; border-bottom:1px solid #fed7aa;">
+        <div id="projectTabsNav" class="project-tabs-nav" style="display:flex; gap:6px; overflow-x:auto; flex:1; min-width:0; padding-bottom:2px;">
+          <!-- 由 JS 動態生成專案分頁標籤 -->
+        </div>
+        <button type="button" id="btnOpenProjectManageModal" class="btn btn-secondary btn-sm hidden project-btn-manage" style="white-space:nowrap; flex-shrink:0; font-size:0.8rem; padding:4px 10px; background:#fff7ed; border:1px solid #fdba74; color:#c2410c; font-weight:700; border-radius:6px; cursor:pointer;" title="專案分頁管理 (更名/封存/刪除/建立專案)">
+          🛠️ 專案編輯
+        </button>
+      </div>
+
+      <!-- 主管與篩選工具列 (專屬響應式三列式排版) -->
+      <div class="project-toolbar-box">
+        <!-- 第 1 列：責任業務篩選 + 主管指派新客戶按鈕 -->
+        <div class="project-toolbar-row-top">
+          <div class="project-sales-picker">
+            <label for="projectSalesFilter" style="font-size:0.8rem; font-weight:700; color:#431407; white-space:nowrap;">負責擔當：</label>
+            <select id="projectSalesFilter" class="search-input" style="font-size:0.84rem; padding:4px 6px; margin-bottom:0; width:100%; max-width:160px; background:#ffffff;">
+              <!-- 動態載入 -->
+            </select>
+          </div>
+          <button type="button" id="btnOpenManagerAddModal" class="btn btn-primary btn-sm hidden project-btn-add" title="指派新客戶至當前專案">
+            ➕ 指派新客戶
+          </button>
+        </div>
+
+        <!-- 第 2 列：關鍵字搜尋 + 重新整理 -->
+        <div class="project-toolbar-row-search">
+          <input type="text" id="projectSearchInput" class="search-input" placeholder="🔍 搜尋客戶/進度/窗口..." style="font-size:0.82rem; padding:5px 8px; margin-bottom:0; flex:1; min-width:0;">
+          <button type="button" id="btnRefreshProjectCases" class="btn btn-secondary btn-sm" style="font-size:0.8rem; padding:5px 10px; white-space:nowrap; flex-shrink:0;" title="重新整理雲端進度">🔄 重新整理</button>
+        </div>
+
+        <!-- 第 3 列：燈號快速篩選標籤 (橫向平滑滾動列) -->
+        <div class="project-lamp-scroll-container">
+          <div id="projectLampFilterTabs" class="project-lamp-filter-tabs">
+            <button type="button" class="btn-filter-tab active" data-lamp="all">全部 (<span id="projectCountAll">0</span>)</button>
+            <button type="button" class="btn-filter-tab tab-lamp-support" data-lamp="support">⚡ 支援 (<span id="projectCountSupport">0</span>)</button>
+            <button type="button" class="btn-filter-tab tab-lamp-unfiled" data-lamp="unfiled">🆕 待訪 (<span id="projectCountUnfiled">0</span>)</button>
+            <button type="button" class="btn-filter-tab tab-lamp-red" data-lamp="red">🔴 逾期 (<span id="projectCountRed">0</span>)</button>
+            <button type="button" class="btn-filter-tab tab-lamp-green" data-lamp="green">🟢 正常 (<span id="projectCountGreen">0</span>)</button>
+          </div>
+          <span id="projectSummaryText" class="project-summary-text"></span>
+        </div>
+      </div>
+
+      <!-- 卡片列表容器 (支援手機單欄 / 電腦多欄響應式網格) -->
+      <div id="projectCardsContainer" class="project-cards-container modal-body" style="overflow-y:auto; flex:1; min-height:220px; padding-right:4px;">
+        <!-- 由 JS 動態生成卡片 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔥 [新增 24] 專案客戶詳情、推進時間軸與進度填報視窗 -->
+  <div id="projectDetailModal" class="modal hidden">
+    <div class="modal-content project-detail-modal-wide" style="max-height:92vh; max-height:92dvh; display:flex; flex-direction:column; padding:1.25rem;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span id="detailLampBadge" style="font-size:1.3rem;">🟢</span>
+          <div>
+            <h3 id="detailClientTitle" style="margin:0; font-size:1.25rem; color:#1e293b; display:flex; align-items:center; gap:8px;">
+              客戶名稱
+            </h3>
+            <span id="detailProjectTag" style="font-size:0.75rem; background:#ffedd5; color:#c2410c; padding:2px 8px; border-radius:12px; font-weight:600;">專案名稱</span>
+          </div>
+        </div>
+        <button id="btnCloseProjectDetailModal" class="btn-close">&times;</button>
+      </div>
+
+      <div class="project-detail-layout" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px; padding-right:4px;">
+        <!-- 主管支援呼叫警示橫幅 (若有未處理支援) -->
+        <div id="detailSupportAlert" class="hidden" style="background:#fef9c3; border:1px solid #facc15; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:700; color:#854d0e; font-size:0.88rem;">⚡ 業務請求主管支援事項：</div>
+            <div id="detailSupportText" style="font-size:0.84rem; color:#713f12; margin-top:3px; white-space:pre-wrap;"></div>
+          </div>
+          <button type="button" id="btnDetailResolveSupport" class="btn btn-sm hidden" style="background:#eab308; color:#ffffff; font-weight:700; border:none; padding:6px 12px; border-radius:6px; white-space:nowrap; margin-left:10px;">
+            ✅ 標記已處理
+          </button>
+        </div>
+
+        <!-- 基本資料摘要卡 (兩欄排版) -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; font-size:0.83rem;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;">
+            <div><strong style="color:#64748b;">負責擔當：</strong> <span id="detailSalesOwner" style="font-weight:700; color:#0f172a;"></span> <button type="button" id="btnDetailChangeOwner" class="btn btn-secondary btn-sm hidden" style="font-size:0.7rem; padding:1px 6px; margin-left:4px;">更換</button></div>
+            <div><strong style="color:#64748b;">轉介窗口：</strong> <span id="detailReferral"></span></div>
+            <div><strong style="color:#64748b;">客戶窗口：</strong> <span id="detailWindow"></span></div>
+            <div><strong style="color:#64748b;">客戶單位：</strong> <span id="detailDept"></span></div>
+            <div><strong style="color:#64748b;">運作產品：</strong> <span id="detailProduct"></span></div>
+            <div><strong style="color:#64748b;">目前階段：</strong> <span id="detailStage" style="font-weight:700; color:#ea580c;"></span></div>
+            <div><strong style="color:#64748b;">預計下一步：</strong> <span id="detailNextDate" style="font-weight:700;"></span></div>
+            <div><strong style="color:#64748b;">最後更新：</strong> <span id="detailUpdatedAt"></span></div>
+          </div>
+          <div id="detailNotesRow" style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+            <strong style="color:#64748b;">歷史備註：</strong> <span id="detailNotes" style="color:#334155; white-space:pre-wrap;"></span>
+          </div>
+        </div>
+
+        <!-- 推進歷史軌跡 (Timeline) -->
+        <div>
+          <h4 style="margin:0 0 8px 0; font-size:0.95rem; color:#334155; display:flex; align-items:center; gap:6px;">
+            📜 歷史推進軌跡時間軸
+          </h4>
+          <div id="detailTimelineContainer" style="display:flex; flex-direction:column; gap:8px; border-left:2px solid #fed7aa; margin-left:10px; padding-left:14px;">
+            <!-- 由 JS 動態生成 Timeline 節點 -->
+          </div>
+        </div>
+
+        <!-- 本次回報進度表單 -->
+        <div style="background:#ffffff; border:1px solid #fdba74; border-radius:8px; padding:12px 14px; margin-top:4px;">
+          <h4 style="margin:0 0 10px 0; font-size:0.95rem; color:#ea580c; display:flex; align-items:center; gap:6px;">
+            📝 回報本次推進進度
+          </h4>
+          <form id="projectReportForm" onsubmit="return false;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:10px;">
+              <div>
+                <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">運作階段 <span style="color:#ef4444;">*</span></label>
+                <select id="formProjectStage" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;" required>
+                  <option value="0.未接觸">0.未接觸</option>
+                  <option value="1.已約訪/找窗口">1.已約訪/找窗口</option>
+                  <option value="2.需求盤點/規格確認">2.需求盤點/規格確認</option>
+                  <option value="3.送樣測試/報價中">3.送樣測試/報價中</option>
+                  <option value="4.列入合格名單(AVL)/導入成功">4.列入合格名單(AVL)/導入成功</option>
+                  <option value="X.暫緩/卡關">X.暫緩/卡關</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">預計下一步開始日期 <span id="formNextDateRequiredStar" style="color:#ef4444;">*</span></label>
+                <input type="date" id="formProjectNextDate" class="search-input" style="font-size:0.85rem; padding:5px 8px; margin-bottom:0; width:100%;">
+                <span style="font-size:0.72rem; color:#94a3b8;">（若為導入成功可免填，逾期將亮紅燈）</span>
+              </div>
+
+              <div>
+                <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">客戶窗口</label>
+                <input type="text" id="formProjectClientWindow" class="search-input" placeholder="例如：廠務陳課長" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+
+              <div>
+                <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">客戶單位</label>
+                <input type="text" id="formProjectClientDept" class="search-input" placeholder="例如：電控研發部" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+
+              <div style="grid-column:1 / -1;">
+                <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">運作產品</label>
+                <input type="text" id="formProjectProduct" class="search-input" placeholder="例如：變頻器、伺服、PLC (多項可用逗號分隔)" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">最新進度與問題說明 <span style="color:#ef4444;">*</span></label>
+              <textarea id="formProjectProgress" class="search-input" rows="3" placeholder="請詳細敘述本次拜訪、通話或測試進展..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;" required></textarea>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.8rem; font-weight:600; color:#854d0e; margin-bottom:2px; display:block;">⚡ 需求支援事項（卡住了，有甚麼建議？）</label>
+              <textarea id="formProjectSupportNeed" class="search-input" rows="2" placeholder="選填。若填寫內容，該案件卡片將即刻亮起 ⚡ 標記呼叫主管跨部門支援..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%; border-color:#fde047; background:#fffbeb;"></textarea>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <label style="font-size:0.8rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">備註</label>
+              <textarea id="formProjectNotes" class="search-input" rows="2" placeholder="可修改或補充備註..." style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;"></textarea>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <button type="button" id="btnCancelProjectReport" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+              <button type="button" id="btnSubmitProjectProgress" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; background:#ea580c; border-color:#c2410c;">
+                🚀 儲存並送出進度
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔥 [新增 25] 主管專屬：新客戶/新專案提供彈出視窗 -->
+  <div id="projectManagerAddModal" class="modal hidden">
+    <div class="modal-content" style="max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; padding:1.25rem; max-width:560px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.15rem; color:#c2410c; display:flex; align-items:center; gap:8px;">
+          ⚙️ 專案與客戶維護管理
+        </h3>
+        <button id="btnCloseManagerAddModal" class="btn-close">&times;</button>
+      </div>
+
+      <!-- 操作模式切換 -->
+      <div style="display:flex; gap:6px; border-bottom:1px solid #fed7aa; padding-bottom:8px; margin-bottom:12px; flex-shrink:0;">
+        <button type="button" id="btnTabModeAddClient" class="btn btn-sm btn-primary" style="font-size:0.82rem; padding:5px 10px; background:#ea580c; border-color:#c2410c;">➕ 指派新客戶</button>
+        <button type="button" id="btnTabModeCreateProject" class="btn btn-sm btn-secondary" style="font-size:0.82rem; padding:5px 10px;">📁 建立新專案</button>
+        <button type="button" id="btnTabModeManageProjects" class="btn btn-sm btn-secondary" style="font-size:0.82rem; padding:5px 10px;">🛠️ 專案分頁維護</button>
+      </div>
+
+      <div style="overflow-y:auto; flex:1; padding-right:4px;">
+        <!-- 模式 A：指派新客戶 -->
+        <div id="panelAddClient">
+          <form id="formAddClient" onsubmit="return false;">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">目標專案分頁 <span style="color:#ef4444;">*</span></label>
+              <select id="addClientProjectSelect" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;" required>
+                <!-- 動態注入專案清單 -->
+              </select>
+            </div>
+
+            <!-- 單筆模式欄位 -->
+            <div id="singleClientInputs">
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">客戶名稱（必須為 4 個字） <span style="color:#ef4444;">*</span></label>
+                <input type="text" id="addClientName" class="search-input" maxlength="4" placeholder="例如：景碩科技、欣興電子" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">指定負責擔當 <span style="color:#ef4444;">*</span></label>
+                <select id="addClientSalesSelect" class="search-input" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+                  <!-- 動態注入業務清單 -->
+                </select>
+              </div>
+
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">轉介窗口 / 背景說明（選填）</label>
+                <input type="text" id="addClientReferral" class="search-input" placeholder="例如：竹音經銷商提供、陳協理轉介" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">備註（選填）</label>
+                <input type="text" id="addClientNotes" class="search-input" placeholder="選填補充說明" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;">
+              </div>
+            </div>
+
+            <!-- 批次模式開關與輸入區 -->
+            <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #e2e8f0;">
+              <label style="font-size:0.82rem; color:#475569; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="chkBatchAddMode"> 切換為批次快速輸入模式
+              </label>
+
+              <div id="batchClientInputs" class="hidden" style="margin-top:8px;">
+                <p style="font-size:0.75rem; color:#64748b; margin:0 0 4px 0;">
+                  格式：每行一筆，以逗號或空格分隔「客戶名稱(4字), 負責擔當, 轉介窗口, 備註」<br>
+                  範例：<br>
+                  範例客戶甲, 業務姓名A, 經銷商通路, 經銷商維護<br>
+                  範例客戶乙, 業務姓名B, 自行開發, 
+                </p>
+                <textarea id="batchClientText" class="search-input" rows="5" placeholder="貼上批次名單..." style="font-size:0.82rem; padding:6px 8px; width:100%; font-family:monospace;"></textarea>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+              <button type="button" id="btnCancelAddClient" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+              <button type="button" id="btnSubmitAddClient" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; background:#ea580c; border-color:#c2410c;">
+                確定指派客戶
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 模式 B：建立新專案分頁 -->
+        <div id="panelCreateProject" class="hidden">
+          <form id="formCreateProject" onsubmit="return false;">
+            <div style="margin-bottom:12px;">
+              <label style="font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:2px; display:block;">新專案名稱 <span style="color:#ef4444;">*</span></label>
+              <input type="text" id="newProjectNameInput" class="search-input" placeholder="例如：半導體設備、光電自動化" style="font-size:0.85rem; padding:6px 8px; margin-bottom:0; width:100%;" required>
+              <span style="font-size:0.75rem; color:#94a3b8;">系統將自動確保名稱以「專案」結尾，並建立 A～L 欄之標準試算表分頁</span>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+              <button type="button" id="btnCancelCreateProject" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 14px;">取消</button>
+              <button type="button" id="btnSubmitCreateProject" class="btn btn-primary" style="font-size:0.85rem; padding:6px 18px; background:#ea580c; border-color:#c2410c;">
+                🚀 立即建立專案分頁
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 模式 C：專案維護 (更名/封存/刪除) -->
+        <div id="panelManageProjects" class="hidden">
+          <p style="font-size:0.8rem; color:#64748b; margin:0 0 10px 0;">
+            管理重點專案分頁之生命週期。封存專案將自看板隱藏但保留資料；僅有零客戶之空白專案可執行刪除。
+          </p>
+          <div id="projectManageListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; padding-right:2px;">
+            <!-- 動態生成各專案卡片 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔄 [新增] 料號切換對話框 (Modal) -->
+  <div id="skuModal" class="modal hidden">
+    <div class="modal-content" style="max-height:80vh; max-height:80dvh; display:flex; flex-direction:column; padding:1.1rem; max-width:440px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-shrink:0;">
+        <h3 style="margin:0; font-size:1.05rem; color:#1e293b; display:flex; align-items:center; gap:6px;">
+          🔄 選擇關聯料號
+        </h3>
+        <button id="btnCloseSkuModal" class="btn-close">&times;</button>
+      </div>
+      <div style="font-size:0.85rem; color:#64748b; margin-bottom:10px;" id="skuModalModelTitle">型號：-</div>
+      <div id="skuModalList" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:8px;">
+        <!-- 動態渲染各料號與現貨數量 -->
+      </div>
+      <div class="modal-footer" style="padding-top:0.75rem; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; margin-top:0.75rem; flex-shrink:0;">
+        <button type="button" id="btnCancelSkuModal" class="btn btn-secondary" style="font-size:0.85rem; padding:6px 16px;">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 畫面右下角簡潔版本訊息 (字體小、不佔用頂部空間) -->
+  <div class="app-version-bottom-right" id="appVersionInfo">v 2.07</div>
+
+  <script src="app.js?v=2.13"></script>
+</body>
+</html>
