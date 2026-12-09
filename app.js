@@ -197,8 +197,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 2800);
   }
 
-  // 版本自動同步與舊快取清理防護 (v 2.14)
-  const CURRENT_APP_VERSION = "2.14";
+  // 版本自動同步與舊快取清理防護 (v 2.15)
+  const CURRENT_APP_VERSION = "2.15";
   const appVersionInfo = document.getElementById("appVersionInfo");
   if (appVersionInfo) {
     appVersionInfo.textContent = "v " + CURRENT_APP_VERSION;
@@ -837,11 +837,25 @@ document.addEventListener("DOMContentLoaded", () => {
   let cachedManagerList = [];
   let cachedAllProjectsMeta = [];
 
+  function normalizeManagerNameList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    return rawList
+      .map(item => {
+        if (typeof item === "string") return item.trim();
+        if (item && typeof item === "object" && item.name) return String(item.name).trim();
+        return "";
+      })
+      .filter(Boolean);
+  }
+
   try {
     const saSaved = localStorage.getItem("cached_super_admin");
     if (saSaved) cachedSuperAdmin = JSON.parse(saSaved);
     const mgrSaved = localStorage.getItem("cached_manager_list");
-    if (mgrSaved) cachedManagerList = JSON.parse(mgrSaved);
+    if (mgrSaved) {
+      cachedManagerList = normalizeManagerNameList(JSON.parse(mgrSaved));
+      localStorage.setItem("cached_manager_list", JSON.stringify(cachedManagerList));
+    }
     const projMetaSaved = localStorage.getItem("project_meta_cache");
     if (projMetaSaved) cachedAllProjectsMeta = JSON.parse(projMetaSaved);
     const permSaved = localStorage.getItem("cached_view_permissions");
@@ -880,10 +894,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 判定指定業務是否為專案主管 (含最高管理員與雲端授權之專案主管)
   function isTopManager(viewer) {
-    const v = viewer || ((typeof getSalesName === "function") ? getSalesName() : "");
+    const v = String(viewer || ((typeof getSalesName === "function") ? getSalesName() : "") || "").trim();
     if (isViewerSuperAdmin()) return true;
     if (v && Array.isArray(cachedManagerList) && cachedManagerList.length > 0) {
-      return cachedManagerList.some(m => m && (v.includes(m) || m.includes(v)));
+      return cachedManagerList.some(m => {
+        const mName = (typeof m === "string") ? m.trim() : (m && typeof m === "object" && m.name ? String(m.name).trim() : "");
+        return !!(mName && (v.includes(mName) || mName.includes(v)));
+      });
     }
     return false;
   }
@@ -893,7 +910,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = (typeof getSalesName === "function") ? getSalesName() : "";
     if (isViewerSuperAdmin()) return true;
     if (isTopManager(name)) return true;
-    if (name && cachedViewPermissions && cachedViewPermissions[name]) {
+    if (name && cachedViewPermissions && Array.isArray(cachedViewPermissions[name])) {
       return cachedViewPermissions[name].some(m => m !== name);
     }
     return false;
@@ -1465,6 +1482,12 @@ document.addEventListener("DOMContentLoaded", () => {
       isSilentAuth = true;
       try {
         tokenClient.requestAccessToken({ prompt: 'none' });
+        setTimeout(() => {
+          if (isSilentAuth && !isTokenValid() && navigator.onLine && localStorage.getItem("has_logged_in") === "true") {
+            isSilentAuth = false;
+            showAuthExpiredBanner("Google 登入通行證已過期（重開畫面或超過 1 小時需重新驗證），請點擊右側按鈕恢復行程與新增案件。");
+          }
+        }, 6000);
       } catch (e) {
         console.warn("[Auth] 靜默續期呼叫失敗:", e);
         isSilentAuth = false;
@@ -4606,9 +4629,13 @@ document.addEventListener("DOMContentLoaded", () => {
       if (logged) {
         if (loginSection) loginSection.classList.add("hidden");
         if (ogsmSection) ogsmSection.classList.remove("hidden");
-        // 優先載入本機快取，達成 0 秒瞬間秒開體驗
-        loadOgsmLocalCache(ogsmCurrentYear, ogsmCurrentMonth);
-        renderCalendar(ogsmCurrentYear, ogsmCurrentMonth);
+        // 優先載入本機快取並繪製月曆，加上異常隔離防止局部資料格式問題卡死選單與後續讀取
+        try {
+          loadOgsmLocalCache(ogsmCurrentYear, ogsmCurrentMonth);
+          renderCalendar(ogsmCurrentYear, ogsmCurrentMonth);
+        } catch (calErr) {
+          console.error("[OGSM] 月曆切換初始化異常:", calErr);
+        }
         loadOgsmMonthly(ogsmCurrentYear, ogsmCurrentMonth);
         refreshFollowUpEngine();
         setupAdminImpersonator();
@@ -4677,9 +4704,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const isSelected = fullDateStr === currentViewingDate;
 
       // 聚合當日所有日報 (雲端正式 + 離線暫存 + 背景同步中)
-      const dayOnline = ogsmMonthReports.filter(r => r.date === fullDateStr);
-      const dayOffline = getOfflineOgsmDrafts().filter(r => r.date === fullDateStr);
-      const daySyncing = ogsmSyncingReports.filter(r => r.date === fullDateStr);
+      const safeOnline = Array.isArray(ogsmMonthReports) ? ogsmMonthReports : [];
+      const safeOffline = getOfflineOgsmDrafts();
+      const safeSyncing = Array.isArray(ogsmSyncingReports) ? ogsmSyncingReports : [];
+      const dayOnline = safeOnline.filter(r => r && r.date === fullDateStr);
+      const dayOffline = safeOffline.filter(r => r && r.date === fullDateStr);
+      const daySyncing = safeSyncing.filter(r => r && r.date === fullDateStr);
 
       // 去除重複項目（以識別碼去重）
       const dayReportsMap = new Map();
@@ -4690,7 +4720,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const dayReports = Array.from(dayReportsMap.values());
 
       let dotHtml = "";
-      if (isCurrentUserManager() && ogsmTeamDotsMap[fullDateStr]) {
+      if (isCurrentUserManager() && ogsmTeamDotsMap && ogsmTeamDotsMap[fullDateStr]) {
         // 🚀 主管模式：使用團隊綜合指標 (已排除 5 位豁免人員)
         const teamDotColor = ogsmTeamDotsMap[fullDateStr];
         if (teamDotColor === "blue") {
@@ -5598,7 +5628,7 @@ document.addEventListener("DOMContentLoaded", () => {
           localStorage.setItem("cached_super_admin", JSON.stringify(cachedSuperAdmin));
         }
         if (Array.isArray(data.manager_list) && data.manager_list.length > 0) {
-          cachedManagerList = data.manager_list;
+          cachedManagerList = normalizeManagerNameList(data.manager_list);
           localStorage.setItem("cached_manager_list", JSON.stringify(cachedManagerList));
         }
         if (Array.isArray(data.active_sales_members) && data.active_sales_members.length > 0) {
@@ -8806,7 +8836,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // ====================================================
   function getOfflineOgsmDrafts() {
     try {
-      return JSON.parse(localStorage.getItem("offline_ogsm_drafts") || "[]");
+      const parsed = JSON.parse(localStorage.getItem("offline_ogsm_drafts") || "[]");
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item === "object") : [];
     } catch (e) {
       return [];
     }

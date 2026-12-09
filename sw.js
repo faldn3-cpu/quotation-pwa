@@ -1,10 +1,10 @@
-const CACHE_NAME = 'quote-draft-v2.14';
+const CACHE_NAME = 'quote-draft-v2.15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './style.css?v=2.14',
-  './app.js?v=2.14',
-  './sku_map.json?v=2.14',
+  './style.css?v=2.15',
+  './app.js?v=2.15',
+  './sku_map.json?v=2.15',
   './manifest.json',
   './manifest.json?v=2',
   './icon-192x192-v2.png',
