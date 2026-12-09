@@ -53,11 +53,34 @@ function clearStoredAccessTokenOnly() {
   if (typeof window === "undefined" || typeof window.fetch !== "function" || window.__gasAuthFetchWrapped) return;
   window.__gasAuthFetchWrapped = true;
   try {
-    window.__gasSupportsPostProxy = (typeof localStorage !== "undefined" && localStorage.getItem("gas_post_proxy_ready") === "true");
+    // 雲端後端已全面升級支援 POST 安全通行證通道，預設開啟以避免舊登入狀態手機送出無通行證請求
+    window.__gasSupportsPostProxy = !(typeof localStorage !== "undefined" && localStorage.getItem("gas_post_proxy_ready") === "false");
   } catch (e) {
-    window.__gasSupportsPostProxy = false;
+    window.__gasSupportsPostProxy = true;
   }
   const rawFetch = window.fetch.bind(window);
+  function inspectGasAuthRejection(fetchPromise) {
+    if (!fetchPromise || typeof fetchPromise.then !== "function") return fetchPromise;
+    fetchPromise.then((res) => {
+      if (!res || !res.ok || typeof res.clone !== "function") return;
+      res.clone().json().then((data) => {
+        if (!data || data.status !== "rejected") return;
+        const msg = String(data.msg || "");
+        const isAuthExpired = (
+          data.code === 401 ||
+          msg.indexOf("登入逾時") !== -1 ||
+          msg.indexOf("缺少有效 Google 登入通行證") !== -1
+        );
+        if (isAuthExpired) {
+          clearStoredAccessTokenOnly();
+          if (typeof window.showAuthExpiredBanner === "function") {
+            window.showAuthExpiredBanner(msg || "Google 登入通行證已過期，請重新驗證帳號以恢復行程與案件同步。");
+          }
+        }
+      }).catch(() => {});
+    }).catch(() => {});
+    return fetchPromise;
+  }
   window.fetch = function(input, init) {
     try {
       const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
@@ -84,17 +107,17 @@ function clearStoredAccessTokenOnly() {
             parsed.searchParams.forEach((v, k) => {
               postPayload[k] = v;
             });
-            return rawFetch(GAS_URL, {
+            return inspectGasAuthRejection(rawFetch(GAS_URL, {
               method: "POST",
               credentials: "omit",
               redirect: "follow",
               headers: { "Content-Type": "text/plain;charset=utf-8" },
               body: JSON.stringify(postPayload),
               signal: nextInit.signal
-            });
+            }));
           }
           const nextInput = (typeof input === "string") ? parsed.toString() : new Request(parsed.toString(), input);
-          return rawFetch(nextInput, nextInit);
+          return inspectGasAuthRejection(rawFetch(nextInput, nextInit));
         } else if (method === "POST") {
           if (!nextInit.headers) {
             nextInit.headers = { "Content-Type": "text/plain;charset=utf-8" };
@@ -109,9 +132,9 @@ function clearStoredAccessTokenOnly() {
               }
             } catch (jsonErr) {}
           }
-          return rawFetch(input, nextInit);
+          return inspectGasAuthRejection(rawFetch(input, nextInit));
         }
-        return rawFetch(input, nextInit);
+        return inspectGasAuthRejection(rawFetch(input, nextInit));
       }
     } catch (wrapErr) {}
     return rawFetch(input, init);
@@ -174,8 +197,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 2800);
   }
 
-  // 版本自動同步與舊快取清理防護 (v 2.13)
-  const CURRENT_APP_VERSION = "2.13";
+  // 版本自動同步與舊快取清理防護 (v 2.14)
+  const CURRENT_APP_VERSION = "2.14";
   const appVersionInfo = document.getElementById("appVersionInfo");
   if (appVersionInfo) {
     appVersionInfo.textContent = "v " + CURRENT_APP_VERSION;
@@ -1161,7 +1184,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (hasLoggedIn) {
     if (!MOCK_PRODUCTS || MOCK_PRODUCTS.length === 0) {
-      if (navigator.onLine) {
+      if (navigator.onLine && isTokenValid()) {
         console.log("[Products] 本機產品資料庫為空，背景自動自 GAS 載入公司產品庫...");
         loadProductsFromGAS().catch(e => console.warn("[Products] GAS 產品庫載入失敗:", e));
       }
@@ -1174,13 +1197,113 @@ document.addEventListener("DOMContentLoaded", () => {
     enterDraftMode(savedDisplayName);
     setupAdminImpersonator();
 
-    // 🚀 選項 A 智慧自動更新：啟動時在背景非同步連線 GAS 更新最新庫存與雲端資料
-    triggerBackgroundAutoSync();
+    // 僅在持有有效通行證時才立刻背景連線雲端；若通行證過期則交由靜默續期或一鍵重登提示接手
+    if (isTokenValid()) {
+      triggerBackgroundAutoSync();
+    }
   } else {
     // 若無登入紀錄，顯示登入畫面以完成資料拉取
     console.log("[Auth] 顯示登入畫面 (hasLoggedIn: false)");
     showLoginSection();
   }
+
+  // 通行證過期／失效時顯示頂部一鍵重新驗證提示橫幅，避免靜默顯示 0 筆或新增失敗
+  function triggerOneClickReauth() {
+    if (!navigator.onLine) {
+      alert("目前處於離線狀態，請先連接網路後再重新驗證 Google 帳號。");
+      return;
+    }
+    if (!tokenClient && typeof google !== "undefined" && google.accounts && google.accounts.oauth2) {
+      initGoogleAuth();
+    }
+    if (!tokenClient) {
+      alert("Google 登入服務仍在載入中，請稍候 2 秒再點擊一次。");
+      return;
+    }
+    isSilentAuth = false;
+    isLoginInProgress = true;
+    try {
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    } catch (err) {
+      isLoginInProgress = false;
+      console.warn("[Auth] 一鍵重新驗證啟動失敗:", err);
+      alert("啟動 Google 驗證視窗失敗，請重新整理網頁後再試。");
+    }
+  }
+
+  function hideAuthExpiredBanner() {
+    const existing = document.getElementById("gasAuthExpiredBanner");
+    if (existing) {
+      existing.style.display = "none";
+    }
+  }
+
+  function showAuthExpiredBanner(reasonMsg) {
+    // 若使用者目前已在登入畫面，不重疊顯示浮動橫幅
+    if (loginSection && !loginSection.classList.contains("hidden")) return;
+    if (isTokenValid()) {
+      hideAuthExpiredBanner();
+      return;
+    }
+    let banner = document.getElementById("gasAuthExpiredBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "gasAuthExpiredBanner";
+      banner.style.cssText = [
+        "position:fixed",
+        "top:calc(env(safe-area-inset-top, 0px) + 56px)",
+        "left:12px",
+        "right:12px",
+        "z-index:99999",
+        "background:#1F2937",
+        "color:#FFFFFF",
+        "border:1px solid #F59E0B",
+        "border-radius:10px",
+        "padding:12px 14px",
+        "box-shadow:0 8px 24px rgba(0,0,0,0.28)",
+        "display:flex",
+        "flex-wrap:wrap",
+        "align-items:center",
+        "justify-content:space-between",
+        "gap:10px",
+        "font-size:13px",
+        "line-height:1.45"
+      ].join(";");
+
+      const textWrap = document.createElement("div");
+      textWrap.id = "gasAuthExpiredBannerText";
+      textWrap.style.cssText = "flex:1 1 200px;";
+
+      const btnWrap = document.createElement("div");
+      btnWrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-shrink:0;";
+
+      const btnReauth = document.createElement("button");
+      btnReauth.type = "button";
+      btnReauth.textContent = "立即重新驗證";
+      btnReauth.style.cssText = "background:#2563EB;color:#FFFFFF;border:none;border-radius:6px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;";
+      btnReauth.addEventListener("click", triggerOneClickReauth);
+
+      const btnClose = document.createElement("button");
+      btnClose.type = "button";
+      btnClose.textContent = "稍後";
+      btnClose.style.cssText = "background:transparent;color:#D1D5DB;border:1px solid #4B5563;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer;";
+      btnClose.addEventListener("click", hideAuthExpiredBanner);
+
+      btnWrap.appendChild(btnReauth);
+      btnWrap.appendChild(btnClose);
+      banner.appendChild(textWrap);
+      banner.appendChild(btnWrap);
+      document.body.appendChild(banner);
+    }
+    const textEl = document.getElementById("gasAuthExpiredBannerText");
+    if (textEl) {
+      textEl.textContent = reasonMsg || "Google 登入通行證已過期，請重新驗證帳號以同步行程紀錄與新增案件。";
+    }
+    banner.style.display = "flex";
+  }
+
+  window.showAuthExpiredBanner = showAuthExpiredBanner;
+  window.hideAuthExpiredBanner = hideAuthExpiredBanner;
 
   // 點擊使用者標籤可切換帳號或登出（若權杖失效則直接觸發重新授權）
   if (userInfoBadge) {
@@ -1223,6 +1346,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // ====================================================
   async function triggerBackgroundAutoSync() {
     if (!navigator.onLine || isAutoSyncing) return;
+    if (!isTokenValid()) {
+      console.log("[AutoSync] 目前尚無有效 Google 通行證，暫緩背景同步並等待重新授權。");
+      return;
+    }
     isAutoSyncing = true;
     console.log("[AutoSync] 啟動背景非同步庫存更新...");
     try {
@@ -1324,14 +1451,16 @@ document.addEventListener("DOMContentLoaded", () => {
           } else {
             setLoginStatusMessage("Google 登入視窗未完成授權，請再點擊一次登入按鈕。", true, false);
           }
+        } else if (!isTokenValid() && localStorage.getItem("has_logged_in") === "true") {
+          showAuthExpiredBanner("Google 登入通行證已過期（重開畫面或超過 1 小時需重新驗證），請點擊右側按鈕恢復行程與新增案件。");
         }
         isSilentAuth = false;
       }
     });
     console.log("[Auth] Google Identity Services 初始化完成");
 
-    // 若本機已有登入紀錄且非測試隔離環境，背景自動嘗試靜默續期
-    if (hasLoggedIn && navigator.onLine && !isTestEnvironment()) {
+    // 若本機已有登入紀錄且尚無有效通行證，背景自動嘗試靜默續期
+    if (hasLoggedIn && navigator.onLine && !isTestEnvironment() && !isTokenValid()) {
       console.log("[Auth] 背景執行靜默續期 Google 授權...");
       isSilentAuth = true;
       try {
@@ -1339,6 +1468,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (e) {
         console.warn("[Auth] 靜默續期呼叫失敗:", e);
         isSilentAuth = false;
+        showAuthExpiredBanner("Google 登入通行證已過期，請點擊右側按鈕重新驗證以同步行程與新增案件。");
       }
     } else if (isTestEnvironment()) {
       console.log("[Auth] 測試環境：略過 Google 授權靜默續期以避免 origin_mismatch (400)");
@@ -1407,11 +1537,15 @@ document.addEventListener("DOMContentLoaded", () => {
       setLoginLoadingState(false);
       if (!isSilentAuth) {
         setLoginStatusMessage(`Google 授權未完成（${response.error_description || response.error}），請確認 Google 帳號與網路連線後重試。`, true, false);
+      } else if (!isTokenValid() && localStorage.getItem("has_logged_in") === "true") {
+        showAuthExpiredBanner("Google 登入通行證已過期（重開畫面或超過 1 小時需重新驗證），請點擊右側按鈕恢復行程與新增案件。");
       }
       isSilentAuth = false;
       pendingDraftAfterAuth = null;
       return;
     }
+
+    hideAuthExpiredBanner();
 
     accessToken = response.access_token;
     const expiresIn = parseInt(response.expires_in, 10) || 3600;
@@ -1507,9 +1641,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      // 步驟 3/3：先載入本機快取並立刻進入主畫面，避免等待 5 項雲端大檔全部下載而卡在登入畫面
+      // 步驟 3/3：先載入本機快取並立刻進入主畫面；若已在系統內（如行程日曆頁）則保留原畫面不強行跳離
       loadFromCache();
-      if (draftSection.classList.contains("hidden")) {
+      if (loginSection && !loginSection.classList.contains("hidden")) {
         enterDraftMode(displayName);
       } else {
         userInfoBadge.textContent = displayName;
@@ -1520,17 +1654,23 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       setLoginLoadingState(false);
 
-      // 於背景非同步執行客戶、產品、財務設定、庫存與檢視權限同步，完成後自動刷新畫面資料
+      // 於背景非同步執行客戶、產品、財務設定、庫存、檢視權限與當季行程同步，完成後自動刷新畫面資料
       Promise.allSettled([
         initData(),
-        typeof fetchViewPermissions === "function" ? fetchViewPermissions() : Promise.resolve()
+        typeof fetchViewPermissions === "function" ? fetchViewPermissions() : Promise.resolve(),
+        SyncQueueManager && typeof SyncQueueManager.syncCurrentQuarter === "function"
+          ? SyncQueueManager.syncCurrentQuarter(true)
+          : Promise.resolve()
       ]).then(() => {
         const lastUpdated = localStorage.getItem("inventory_last_updated");
         updateAllInventoryTimeDisplays(lastUpdated);
         if (typeof setupAdminImpersonator === "function") setupAdminImpersonator();
         if (typeof refreshAllSalesDropdowns === "function") refreshAllSalesDropdowns();
+        if (typeof loadOgsmMonthly === "function" && typeof ogsmCurrentYear !== "undefined" && typeof ogsmCurrentMonth !== "undefined") {
+          loadOgsmMonthly(ogsmCurrentYear, ogsmCurrentMonth);
+        }
         if (!isSilentAuth && typeof showToast === "function") {
-          showToast("雲端客戶、產品與庫存資料同步完成", "success");
+          showToast("雲端資料與行程紀錄同步完成", "success");
         }
       }).catch(bgErr => {
         console.warn("[Auth] 背景同步資料異常:", bgErr);
@@ -1591,7 +1731,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return { allowed: false, msg: postData.msg };
         } else if (postData.status === "error" && String(postData.msg || "").indexOf("Invalid action") !== -1) {
           window.__gasSupportsPostProxy = false;
-          try { localStorage.removeItem("gas_post_proxy_ready"); } catch (e) {}
+          try { localStorage.setItem("gas_post_proxy_ready", "false"); } catch (e) {}
           console.log("[Auth] 雲端後端尚未升級 POST 白名單通道，自動切換至相容驗證模式");
         } else {
           lastErrDetail = postData.msg || "後端回應異常";
@@ -1699,7 +1839,7 @@ document.addEventListener("DOMContentLoaded", () => {
       alert("目前為離線狀態，無法同步。");
       return;
     }
-    if (!accessToken) {
+    if (!isTokenValid()) {
       if (tokenClient) {
         isSilentAuth = false;
         tokenClient.requestAccessToken({ prompt: 'select_account' });
